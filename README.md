@@ -15,7 +15,7 @@ Primera versión, 27 de diciembre de 2026. Esta tabla es la referencia de lo que
 | `docs/` contrato GraphQL, modelo Prisma y matriz de transiciones | Listo |
 | `server/` Apollo Server, Prisma y PostgreSQL | Funciona, con datos de prueba y pruebas propias ([detalle](server/README.md)) |
 | `dashboard/` panel de administración | Funciona, comprobado contra `server/` |
-| `mobile/` app del técnico con Expo | Funciona en el navegador a tamaño de teléfono, comprobada contra `server/` ([detalle](mobile/README.md)). Falta probarla en un teléfono o emulador, y la cámara |
+| `mobile/` app del técnico con Expo | Funciona en el navegador y en un emulador de Android con cámara virtual, comprobada contra `server/` ([detalle](mobile/README.md)). Falta probarla en un teléfono físico y en iOS |
 
 | App del técnico | Panel en el mismo momento |
 |---|---|
@@ -202,7 +202,7 @@ subscription {
 
 ```bash
 cd dashboard && npm test    # 19 pruebas de caché, sesión, periodo, mapa y pantalla
-cd mobile && npm test       # 19 pruebas de los flujos críticos
+cd mobile && npm test       # 20 pruebas de los flujos críticos
 cd server && npm test       # 51 pruebas con HTTP, WebSocket y PostgreSQL reales; usa la base fieldops_test
 ```
 
@@ -217,7 +217,7 @@ VERIFY_PASSWORD=FieldOps-Demo-2027 \
 npm run verify:live
 ```
 
-Entra al panel, cambia un estatus como técnico desde fuera del navegador y falla si la página se recarga o si el cambio no aparece en 5 segundos en la lista y en el mapa. En la última ejecución local, con PostgreSQL, apareció en la lista en 63 ms. También guarda las capturas 1 a 4 de `dashboard/docs/capturas/`. Sin esas variables usa el servidor simulado.
+Entra al panel, cambia un estatus como técnico desde fuera del navegador y falla si la página se recarga o si el cambio no aparece en 5 segundos en la lista y en el mapa. En la última ejecución local, con PostgreSQL, apareció en la lista en 48 ms. También guarda las capturas 1 a 4 de `dashboard/docs/capturas/`. Sin esas variables usa el servidor simulado.
 
 ## Guía de demo
 
@@ -229,6 +229,6 @@ Entra al panel, cambia un estatus como técnico desde fuera del navegador y fall
 
 ## Siguientes pasos
 
-- Probar la app en un teléfono o emulador, incluida la cámara.
+- Probar la app en un teléfono físico, incluida la cámara, y en iOS.
 - Agregar las pantallas del Cliente. Hoy ese rol solo existe en la API.
 - Obtener las coordenadas al escribir una dirección nueva, para que toda orden salga en el mapa.
