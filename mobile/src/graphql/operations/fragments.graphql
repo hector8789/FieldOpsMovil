@@ -42,6 +42,10 @@ fragment OrderDetail on ServiceOrder {
     contactName
     phone
   }
+  assignedTechnician {
+    id
+    fullName
+  }
   evidence {
     ...EvidenceItem
   }

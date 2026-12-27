@@ -6,6 +6,7 @@ import type {
   AddNoteEvidenceInput,
   AddPhotoEvidenceInput,
   ChangeOrderStatusInput,
+  CreateServiceOrderInput,
   EvidenceKind,
   LoginInput,
   OrderEventType,
@@ -32,6 +33,22 @@ interface MockUser {
   email: string;
   password: string;
   role: Role;
+  /** Solo en usuarios CLIENT. */
+  customer: MockCustomer | null;
+}
+
+interface MockCustomer {
+  id: string;
+  name: string;
+  contactName: string;
+  phone: string | null;
+  defaultLocation: MockLocation;
+}
+
+interface MockLocation {
+  address: string;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 interface MockEvidence {
@@ -61,13 +78,13 @@ export interface MockOrder {
   id: string;
   code: string;
   title: string;
-  description: string;
+  description: string | null;
   status: OrderStatus;
   priority: OrderPriority;
-  customer: { id: string; name: string; contactName: string; phone: string | null };
+  customer: MockCustomer;
   assignedTechnician: MockUser | null;
-  location: { address: string; latitude: number | null; longitude: number | null };
-  scheduledAt: string;
+  location: MockLocation;
+  scheduledAt: string | null;
   startedAt: string | null;
   completedAt: string | null;
   createdAt: string;
@@ -83,7 +100,10 @@ interface Context {
 interface Change {
   orderId: string;
   type: OrderEventType;
-  order: MockOrder | null;
+  order: MockOrder;
+  /** Quien acaba de perder la orden también recibe el aviso. */
+  previousTechnician?: MockUser | null;
+  hiddenFromClient?: boolean;
 }
 
 const TECHNICIAN_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
@@ -92,6 +112,9 @@ const TECHNICIAN_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = {
   IN_PROGRESS: ['COMPLETED', 'ON_HOLD'],
   ON_HOLD: ['IN_PROGRESS'],
 };
+
+const CLIENT_TRANSITIONS: Partial<Record<OrderStatus, OrderStatus[]>> = { NEW: ['CANCELLED'] };
+const CLIENT_EVENTS: OrderEventType[] = ['CREATED', 'ASSIGNED', 'STATUS_CHANGED'];
 
 const NOTE_REQUIRED: OrderStatus[] = ['ON_HOLD', 'COMPLETED', 'CANCELLED'];
 const PRIORITY_RANK: Record<OrderPriority, number> = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
@@ -114,6 +137,9 @@ export interface MockBackend extends MockControls {
   /** Cambio hecho por otra persona, por ejemplo un admin desde el dashboard. */
   changeAsAdmin: (orderId: string, change: Partial<Pick<MockOrder, 'priority' | 'title'>>) => void;
   unassign: (orderId: string) => void;
+  /** Asigna la orden al técnico de demostración. */
+  assign: (orderId: string) => void;
+  setEvidenceVisibility: (evidenceId: string, visibleToClient: boolean) => void;
 }
 
 interface MockOptions {
@@ -126,12 +152,23 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
   const nextId = (prefix: string) => `${prefix}-${(sequence += 1)}`;
   const now = () => new Date().toISOString();
 
+  const customers = seed.customers.map((customer, index): MockCustomer => ({
+    ...customer,
+    id: `customer-${index + 1}`,
+    defaultLocation: {
+      address: seed.orders.find((order) => order[1] === index)?.[2] ?? '',
+      latitude: null,
+      longitude: null,
+    },
+  }));
+
   const technician: MockUser = {
     id: 'user-tech',
     fullName: 'Diego Salas',
     email: 'tecnico@demo.fieldops.dev',
     password: 'FieldOps-Demo-2027',
     role: 'TECHNICIAN',
+    customer: null,
   };
   const admin: MockUser = {
     id: 'user-admin',
@@ -139,13 +176,23 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
     email: 'admin@demo.fieldops.dev',
     password: 'FieldOps-Demo-2027',
     role: 'ADMIN',
+    customer: null,
   };
-  const users = [technician, admin];
+  const client: MockUser = {
+    id: 'user-client',
+    fullName: seed.customers[seed.DEMO_CUSTOMER].contactName,
+    email: 'cliente@demo.fieldops.dev',
+    password: 'FieldOps-Demo-2027',
+    role: 'CLIENT',
+    customer: customers[seed.DEMO_CUSTOMER]!,
+  };
+  const users = [technician, admin, client];
 
   const accessTokens = new Map<string, { user: MockUser; expiresAt: number }>();
   const refreshTokens = new Map<string, MockUser>();
   const uploads = new Map<string, string>();
   const evidenceByKey = new Map<string, MockEvidence>();
+  const orderByKey = new Map<string, MockOrder>();
   const requests: string[] = [];
   const listeners = new Set<(change: Change) => void>();
 
@@ -162,7 +209,7 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
         description,
         status,
         priority,
-        customer: { id: `customer-${customer + 1}`, ...seed.customers[customer]! },
+        customer: customers[customer]!,
         assignedTechnician: technician,
         location: { address, latitude: null, longitude: null },
         scheduledAt,
@@ -170,7 +217,19 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
         completedAt: status === 'COMPLETED' ? scheduledAt : null,
         createdAt,
         version: 1,
-        evidence: [],
+        evidence: seed.evidence
+          .filter(([order]) => order === index)
+          .map(([, note, visibleToClient]): MockEvidence => ({
+            id: nextId('evidence'),
+            orderId: id,
+            kind: 'NOTE',
+            note,
+            photoUrl: null,
+            visibleToClient,
+            capturedAt: scheduledAt,
+            createdAt: scheduledAt,
+            createdBy: technician,
+          })),
         events: [
           {
             id: nextId('event'),
@@ -192,18 +251,42 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
   const requireUser = ({ user }: Context): MockUser =>
     user ?? fail('UNAUTHENTICATED', 'Sesión no válida');
 
+  const canSee = (user: MockUser, order: MockOrder): boolean =>
+    user.role === 'CLIENT'
+      ? order.customer.id === user.customer?.id
+      : order.assignedTechnician?.id === user.id;
+
+  const requireTechnician = (context: Context): MockUser => {
+    const user = requireUser(context);
+    return user.role === 'TECHNICIAN' ? user : fail('FORBIDDEN', 'Tu rol no permite esta operación');
+  };
+
+  const transitionsFor = (user: MockUser, status: OrderStatus): OrderStatus[] =>
+    (user.role === 'CLIENT' ? CLIENT_TRANSITIONS : TECHNICIAN_TRANSITIONS)[status] ?? [];
+
   const findOrder = (id: string, context: Context): MockOrder => {
     const user = requireUser(context);
-    const order = orders.find((item) => item.id === id && item.assignedTechnician?.id === user.id);
+    const order = orders.find((item) => item.id === id && canSee(user, item));
     return order ?? fail('NOT_FOUND', 'Orden no encontrada');
   };
 
-  const view = (order: MockOrder) => ({
-    ...order,
-    events: [...order.events],
-    evidence: [...order.evidence],
-    availableTransitions: TECHNICIAN_TRANSITIONS[order.status] ?? [],
-  });
+  /** La orden como la entrega el servidor a cada rol. */
+  const view = (order: MockOrder, user: MockUser) => {
+    const isClient = user.role === 'CLIENT';
+    return {
+      ...order,
+      events: order.events
+        .filter((event) => !isClient || CLIENT_EVENTS.includes(event.type))
+        .map((event) =>
+          // El motivo de una pausa es interno.
+          isClient && event.toStatus !== 'COMPLETED' && event.toStatus !== 'CANCELLED'
+            ? { ...event, note: null }
+            : event,
+        ),
+      evidence: order.evidence.filter((item) => !isClient || item.visibleToClient),
+      availableTransitions: transitionsFor(user, order.status),
+    };
+  };
 
   const startSession = (user: MockUser) => {
     const accessToken = nextId('access');
@@ -224,7 +307,7 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
     input: { idempotencyKey: string; orderId: string; capturedAt: string; visibleToClient?: boolean },
     content: Pick<MockEvidence, 'kind' | 'note' | 'photoUrl'>,
   ): MockEvidence => {
-    const user = requireUser(context);
+    const user = requireTechnician(context);
     const order = findOrder(input.orderId, context);
     const previous = evidenceByKey.get(input.idempotencyKey);
     if (previous) return previous;
@@ -249,7 +332,12 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
       createdAt: evidence.createdAt,
       actor: user,
     });
-    emit({ orderId: order.id, type: 'EVIDENCE_ADDED', order });
+    emit({
+      orderId: order.id,
+      type: 'EVIDENCE_ADDED',
+      order,
+      hiddenFromClient: !evidence.visibleToClient,
+    });
     return evidence;
   };
 
@@ -265,7 +353,7 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
 
   const COMPARE: Record<OrderSort, (a: MockOrder, b: MockOrder) => number> = {
     CREATED_AT_DESC: (a, b) => b.createdAt.localeCompare(a.createdAt),
-    SCHEDULED_AT_ASC: (a, b) => a.scheduledAt.localeCompare(b.scheduledAt),
+    SCHEDULED_AT_ASC: (a, b) => (a.scheduledAt ?? '9').localeCompare(b.scheduledAt ?? '9'),
     PRIORITY_DESC: (a, b) =>
       PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || b.createdAt.localeCompare(a.createdAt),
   };
@@ -296,12 +384,12 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
     ) {
       const user = requireUser(context);
       const found = orders
-        .filter((order) => order.assignedTechnician?.id === user.id && matches(order, args.filter ?? {}))
+        .filter((order) => canSee(user, order) && matches(order, args.filter ?? {}))
         .sort(COMPARE[args.sort]);
       const start = args.after ? found.findIndex((order) => order.id === args.after) + 1 : 0;
       const page = found.slice(start, start + args.first);
       return {
-        edges: page.map((order) => ({ cursor: order.id, node: view(order) })),
+        edges: page.map((order) => ({ cursor: order.id, node: view(order, user) })),
         pageInfo: {
           hasNextPage: start + args.first < found.length,
           endCursor: page.at(-1)?.id ?? null,
@@ -309,13 +397,61 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
         totalCount: found.length,
       };
     },
-    serviceOrder: ({ id }: { id: string }, context: Context) => view(findOrder(id, context)),
+    serviceOrder: ({ id }: { id: string }, context: Context) =>
+      view(findOrder(id, context), requireUser(context)),
+    me: (_args: unknown, context: Context) => requireUser(context),
+    createServiceOrder({ input }: { input: CreateServiceOrderInput }, context: Context) {
+      const user = requireUser(context);
+      const { customer } = user;
+      if (user.role !== 'CLIENT' || !customer) return fail('FORBIDDEN', 'Tu rol no permite esta operación');
+      const previous = orderByKey.get(input.idempotencyKey);
+      if (previous) return view(previous, user);
+      const createdAt = now();
+      const id = `order-${orders.length + 1}`;
+      const order: MockOrder = {
+        id,
+        code: `OS-${String(1201 + orders.length).padStart(6, '0')}`,
+        title: input.title.trim(),
+        description: input.description?.trim() || null,
+        status: 'NEW',
+        priority: 'MEDIUM',
+        customer,
+        assignedTechnician: null,
+        location: {
+          address: input.location.address.trim(),
+          latitude: input.location.latitude ?? null,
+          longitude: input.location.longitude ?? null,
+        },
+        scheduledAt: null,
+        startedAt: null,
+        completedAt: null,
+        createdAt,
+        version: 1,
+        evidence: [],
+        events: [
+          {
+            id: nextId('event'),
+            orderId: id,
+            type: 'CREATED',
+            fromStatus: null,
+            toStatus: null,
+            note: null,
+            createdAt,
+            actor: user,
+          },
+        ],
+      };
+      orders.push(order);
+      orderByKey.set(input.idempotencyKey, order);
+      emit({ orderId: id, type: 'CREATED', order });
+      return view(order, user);
+    },
     changeOrderStatus({ input }: { input: ChangeOrderStatusInput }, context: Context) {
       const user = requireUser(context);
       const order = findOrder(input.orderId, context);
-      if (order.status === input.status) return view(order);
+      if (order.status === input.status) return view(order, user);
       if (order.version !== input.expectedVersion) fail('VERSION_CONFLICT', 'La orden cambió');
-      if (!TECHNICIAN_TRANSITIONS[order.status]?.includes(input.status)) {
+      if (!transitionsFor(user, order.status).includes(input.status)) {
         fail('INVALID_TRANSITION', 'Cambio de estatus no permitido');
       }
       const note = input.note?.trim() || null;
@@ -338,9 +474,10 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
       if (input.status === 'IN_PROGRESS') order.startedAt ??= at;
       if (input.status === 'COMPLETED') order.completedAt = at;
       emit({ orderId: order.id, type: 'STATUS_CHANGED', order });
-      return view(order);
+      return view(order, user);
     },
     requestPhotoUpload({ input }: { input: RequestPhotoUploadInput }, context: Context) {
+      requireTechnician(context);
       findOrder(input.orderId, context);
       const uploadId = nextId('upload');
       return {
@@ -391,10 +528,14 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
   const link = new ApolloLink((operation) => {
     if (isSubscription(operation)) {
       return new Observable<ApolloLink.Result>((observer) => {
-        const context = { user: readUser(operation) };
-        const listener = ({ order, ...change }: Change) => {
-          if (!online) return;
-          const payload = { ...change, order: order ? view(order) : null, event: null };
+        const user = readUser(operation);
+        const context = { user };
+        const listener = ({ orderId, type, order, previousTechnician, hiddenFromClient }: Change) => {
+          if (!online || !user) return;
+          if (user.role === 'CLIENT' && hiddenFromClient) return;
+          const visible = canSee(user, order);
+          if (!visible && previousTechnician?.id !== user.id) return;
+          const payload = { orderId, type, order: visible ? view(order, user) : null, event: null };
           void run(operation, { serviceOrderChanged: payload }, context).then((result) =>
             observer.next(result),
           );
@@ -427,7 +568,10 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
     link,
     orders,
     requests,
-    demoCredentials: { email: technician.email, password: technician.password },
+    demoCredentials: {
+      TECHNICIAN: { email: technician.email, password: technician.password },
+      CLIENT: { email: client.email, password: client.password },
+    },
     isOnline: () => online,
     setOnline: (value) => {
       online = value;
@@ -450,10 +594,37 @@ export function createMockBackend({ latencyMs = 600 }: MockOptions = {}): MockBa
     unassign(orderId) {
       const order = orders.find((item) => item.id === orderId);
       if (!order) return;
+      const previousTechnician = order.assignedTechnician;
       order.assignedTechnician = null;
       order.status = 'NEW';
       order.version += 1;
-      emit({ orderId, type: 'UNASSIGNED', order: null });
+      emit({ orderId, type: 'UNASSIGNED', order, previousTechnician });
+    },
+    assign(orderId) {
+      const order = orders.find((item) => item.id === orderId);
+      if (!order) return;
+      order.events.unshift({
+        id: nextId('event'),
+        orderId,
+        type: 'ASSIGNED',
+        fromStatus: order.status,
+        toStatus: 'ASSIGNED',
+        note: null,
+        createdAt: now(),
+        actor: admin,
+      });
+      order.assignedTechnician = technician;
+      order.status = 'ASSIGNED';
+      order.version += 1;
+      emit({ orderId, type: 'ASSIGNED', order });
+    },
+    setEvidenceVisibility(evidenceId, visibleToClient) {
+      for (const order of orders) {
+        const evidence = order.evidence.find((item) => item.id === evidenceId);
+        if (!evidence) continue;
+        evidence.visibleToClient = visibleToClient;
+        emit({ orderId: order.id, type: 'EVIDENCE_VISIBILITY_CHANGED', order });
+      }
     },
   };
 }

@@ -15,13 +15,13 @@ describe('inicio de sesión', () => {
     expect(await screen.findByText('El correo o la contraseña no coinciden.')).toBeOnTheScreen();
   });
 
-  it('no deja entrar a una cuenta que no es de técnico', async () => {
+  it('no deja entrar a un administrador', async () => {
     const { services, user } = setup();
     await render(<App services={services} />);
     await user.type(await screen.findByLabelText('Correo'), 'admin@demo.fieldops.dev');
     await user.type(screen.getByLabelText('Contraseña'), 'FieldOps-Demo-2027');
     await user.press(await button('Iniciar sesión'));
-    expect(await screen.findByText(/Esta app es para técnicos/)).toBeOnTheScreen();
+    expect(await screen.findByText(/Esta app es para técnicos y clientes/)).toBeOnTheScreen();
     expect(services.session.get()).toBeNull();
   });
 
@@ -74,7 +74,7 @@ describe('lista de órdenes', () => {
     const { backend, services, user } = setup();
     await render(<App services={services} />);
     await button('Iniciar sesión');
-    await services.login(backend.demoCredentials);
+    await services.login(backend.demoCredentials.TECHNICIAN);
     backend.setOnline(false);
     expect(await screen.findByText('No pudimos cargar tus órdenes')).toBeOnTheScreen();
     backend.setOnline(true);

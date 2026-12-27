@@ -5,6 +5,7 @@ import type { RecoveredPhoto } from '../services/photos';
 export type RootStackParamList = {
   Login: undefined;
   Orders: undefined;
+  NewRequest: undefined;
   OrderDetail: { orderId: string; recovered?: RecoveredPhoto };
 };
 

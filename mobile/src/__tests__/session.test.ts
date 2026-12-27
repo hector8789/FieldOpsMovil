@@ -21,7 +21,7 @@ async function signedIn() {
     sessionStorage: saved,
     retryDelayMs: 1,
   });
-  await services.login(backend.demoCredentials);
+  await services.login(backend.demoCredentials.TECHNICIAN);
   backend.requests.length = 0;
   return { backend, services, storage: saved };
 }

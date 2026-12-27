@@ -15,7 +15,7 @@ export type AppErrorCode =
 const MESSAGES: Record<AppErrorCode, string> = {
   UNAUTHENTICATED: 'Tu sesión terminó. Vuelve a iniciar sesión.',
   FORBIDDEN: 'Tu cuenta no tiene permiso para hacer esto.',
-  NOT_FOUND: 'Esta orden ya no existe o ya no está asignada a ti.',
+  NOT_FOUND: 'Esta orden ya no existe o ya no tienes acceso a ella.',
   BAD_USER_INPUT: 'Revisa los datos e intenta de nuevo.',
   VERSION_CONFLICT: 'La orden cambió mientras la veías. Ya la actualizamos: revísala e intenta de nuevo.',
   INVALID_TRANSITION: 'La orden ya no puede pasar a ese estatus. Ya la actualizamos.',

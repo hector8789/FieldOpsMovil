@@ -19,6 +19,7 @@ import { StatusActions } from '../components/StatusActions';
 import { PriorityLabel, StatusBadge } from '../components/StatusBadge';
 import { OrderDetailDocument, type OrderDetailFragment } from '../graphql/generated';
 import type { ScreenProps } from '../navigation/types';
+import { useViewer } from '../services/ServicesContext';
 import { colors, radius, spacing, typography } from '../theme';
 import { getErrorCode, getErrorMessage } from '../utils/errors';
 import { EVENT_LABELS, formatDateTime, STATUS_LABELS } from '../utils/labels';
@@ -41,6 +42,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export function OrderDetailScreen({ route }: ScreenProps<'OrderDetail'>) {
   const insets = useSafeAreaInsets();
+  const isClient = useViewer().role === 'CLIENT';
   const { orderId, recovered } = route.params;
   const scrollView = useRef<ScrollViewInstance>(null);
   const scrolledToEvidence = useRef(false);
@@ -102,27 +104,40 @@ export function OrderDetailScreen({ route }: ScreenProps<'OrderDetail'>) {
       </View>
 
       <Section title="Visita">
-        <Text style={styles.body}>{name}</Text>
-        {contactName ? <Text style={styles.muted}>Contacto: {contactName}</Text> : null}
-        <Text style={styles.muted}>{order.location.address}</Text>
-        <View style={styles.links}>
-          <View style={styles.flex}>
-            <Button
-              label="Cómo llegar"
-              variant="secondary"
-              onPress={() => void Linking.openURL(mapsUrl(order.location))}
-            />
-          </View>
-          {phone ? (
-            <View style={styles.flex}>
-              <Button
-                label="Llamar"
-                variant="secondary"
-                onPress={() => void Linking.openURL(`tel:${phone.replace(/\s/g, '')}`)}
-              />
+        {isClient ? (
+          <>
+            <Text style={styles.body}>
+              {order.assignedTechnician
+                ? `Técnico: ${order.assignedTechnician.fullName}`
+                : 'Aún no hay técnico asignado.'}
+            </Text>
+            <Text style={styles.muted}>{order.location.address}</Text>
+          </>
+        ) : (
+          <>
+            <Text style={styles.body}>{name}</Text>
+            {contactName ? <Text style={styles.muted}>Contacto: {contactName}</Text> : null}
+            <Text style={styles.muted}>{order.location.address}</Text>
+            <View style={styles.links}>
+              <View style={styles.flex}>
+                <Button
+                  label="Cómo llegar"
+                  variant="secondary"
+                  onPress={() => void Linking.openURL(mapsUrl(order.location))}
+                />
+              </View>
+              {phone ? (
+                <View style={styles.flex}>
+                  <Button
+                    label="Llamar"
+                    variant="secondary"
+                    onPress={() => void Linking.openURL(`tel:${phone.replace(/\s/g, '')}`)}
+                  />
+                </View>
+              ) : null}
             </View>
-          ) : null}
-        </View>
+          </>
+        )}
       </Section>
 
       {order.description ? (
@@ -141,7 +156,12 @@ export function OrderDetailScreen({ route }: ScreenProps<'OrderDetail'>) {
         }}
       >
         <Section title="Evidencia">
-          <EvidenceSection orderId={order.id} evidence={order.evidence} recovered={recovered} />
+          <EvidenceSection
+            orderId={order.id}
+            evidence={order.evidence}
+            recovered={recovered}
+            readOnly={isClient}
+          />
         </Section>
       </View>
 

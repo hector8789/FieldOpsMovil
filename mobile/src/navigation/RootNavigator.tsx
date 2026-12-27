@@ -5,9 +5,10 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { LoadingView } from '../components/StateViews';
 import { useOrderUpdates } from '../hooks/useOrderUpdates';
 import { LoginScreen } from '../screens/LoginScreen';
+import { NewRequestScreen } from '../screens/NewRequestScreen';
 import { OrderDetailScreen } from '../screens/OrderDetailScreen';
 import { OrdersScreen } from '../screens/OrdersScreen';
-import { useAuthState, useServices } from '../services/ServicesContext';
+import { useAuthState, useServices, ViewerProvider } from '../services/ServicesContext';
 import { colors, TOUCH_TARGET } from '../theme';
 import type { RootStackParamList } from './types';
 
@@ -37,28 +38,39 @@ export function RootNavigator() {
 
   if (auth.status === 'restoring') return <LoadingView label="Abriendo FieldOps…" />;
 
+  const viewer = auth.status === 'signedIn' ? auth.user : null;
+
   return (
-    <NavigationContainer theme={theme}>
-      {auth.status === 'signedIn' ? <OrderUpdates /> : null}
-      <Stack.Navigator screenOptions={{ headerTintColor: colors.primary }}>
-        {auth.status === 'signedIn' ? (
-          <>
-            <Stack.Screen
-              name="Orders"
-              component={OrdersScreen}
-              options={{ title: 'Mis órdenes', headerRight: LogoutButton }}
-            />
-            <Stack.Screen
-              name="OrderDetail"
-              component={OrderDetailScreen}
-              options={{ title: 'Orden', headerBackTitle: 'Órdenes' }}
-            />
-          </>
-        ) : (
-          <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
-        )}
-      </Stack.Navigator>
-    </NavigationContainer>
+    <ViewerProvider value={viewer}>
+      <NavigationContainer theme={theme}>
+        {viewer ? <OrderUpdates /> : null}
+        <Stack.Navigator screenOptions={{ headerTintColor: colors.primary }}>
+          {viewer ? (
+            <>
+              <Stack.Screen
+                name="Orders"
+                component={OrdersScreen}
+                options={{ title: 'Mis órdenes', headerRight: LogoutButton }}
+              />
+              <Stack.Screen
+                name="OrderDetail"
+                component={OrderDetailScreen}
+                options={{ title: 'Orden', headerBackTitle: 'Órdenes' }}
+              />
+              {viewer.role === 'CLIENT' ? (
+                <Stack.Screen
+                  name="NewRequest"
+                  component={NewRequestScreen}
+                  options={{ title: 'Solicitar servicio', headerBackTitle: 'Órdenes' }}
+                />
+              ) : null}
+            </>
+          ) : (
+            <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+          )}
+        </Stack.Navigator>
+      </NavigationContainer>
+    </ViewerProvider>
   );
 }
 

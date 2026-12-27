@@ -72,12 +72,21 @@ export function LoginScreen() {
           onPress={() => void submit({ email, password })}
         />
         {mock ? (
-          <Button
-            label="Entrar con la cuenta de demostración"
-            variant="secondary"
-            disabled={submitting}
-            onPress={() => void submit(mock.demoCredentials)}
-          />
+          <View style={styles.demo}>
+            <Text style={styles.subtitle}>Cuentas de demostración</Text>
+            <Button
+              label="Entrar como técnico"
+              variant="secondary"
+              disabled={submitting}
+              onPress={() => void submit(mock.demoCredentials.TECHNICIAN)}
+            />
+            <Button
+              label="Entrar como cliente"
+              variant="secondary"
+              disabled={submitting}
+              onPress={() => void submit(mock.demoCredentials.CLIENT)}
+            />
+          </View>
         ) : null}
       </ScrollView>
     </SafeAreaView>
@@ -90,5 +99,6 @@ const styles = StyleSheet.create({
   header: { gap: spacing.xs, marginBottom: spacing.sm },
   brand: { fontSize: 32, fontWeight: '800', color: colors.primary },
   subtitle: { ...typography.body, color: colors.textMuted },
+  demo: { gap: spacing.sm },
   error: { ...typography.body, color: colors.danger },
 });

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { OrderDetailFragment, OrderStatus } from '../graphql/generated';
 import { useChangeOrderStatus } from '../hooks/useChangeOrderStatus';
+import { useViewer } from '../services/ServicesContext';
 import { colors, spacing, typography } from '../theme';
 import { getStatusAction, NOTE_PROMPTS } from '../utils/labels';
 import { Button } from './Button';
@@ -11,6 +12,7 @@ import { TextField } from './TextField';
 const isFinal = (status: OrderStatus) => status === 'COMPLETED' || status === 'CANCELLED';
 
 export function StatusActions({ order }: { order: OrderDetailFragment }) {
+  const isClient = useViewer().role === 'CLIENT';
   const { changeStatus, saving } = useChangeOrderStatus();
   const [pending, setPending] = useState<OrderStatus | null>(null);
   const [note, setNote] = useState('');
@@ -67,6 +69,8 @@ export function StatusActions({ order }: { order: OrderDetailFragment }) {
   }
 
   if (order.availableTransitions.length === 0) {
+    // El cliente solo sigue el avance: el estatus ya está arriba.
+    if (isClient && !isFinal(order.status)) return null;
     return (
       <Text style={styles.hint}>
         {isFinal(order.status) ? 'Esta orden ya está cerrada.' : 'No hay cambios disponibles por ahora.'}
