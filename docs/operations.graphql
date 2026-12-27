@@ -1,0 +1,142 @@
+# FieldOps: operaciones de ejemplo. Validadas contra schema.graphql.
+
+# ── Fragmentos ──
+
+fragment OrderCard on ServiceOrder {
+  id
+  code
+  title
+  status
+  priority
+  scheduledAt
+  version
+  availableTransitions
+  customer { id name }
+  assignedTechnician { id fullName }
+  location { address latitude longitude }
+}
+
+fragment EvidenceItem on Evidence {
+  id
+  orderId
+  kind
+  note
+  photoUrl
+  visibleToClient
+  capturedAt
+  createdBy { id fullName }
+}
+
+# ── Sesión ──
+
+# { "input": { "email": "tecnico@demo.fieldops.dev", "password": "..." } }
+mutation Login($input: LoginInput!) {
+  login(input: $input) {
+    accessToken
+    accessTokenExpiresAt
+    refreshToken
+    user { id fullName role organization { id name timezone } }
+  }
+}
+
+mutation RefreshSession($refreshToken: String!) {
+  refreshSession(refreshToken: $refreshToken) {
+    accessToken
+    accessTokenExpiresAt
+    refreshToken
+    user { id role }
+  }
+}
+
+# ── Órdenes ──
+
+# { "first": 20, "filter": { "statuses": ["ASSIGNED", "EN_ROUTE", "IN_PROGRESS"], "search": "aire" }, "sort": "SCHEDULED_AT_ASC" }
+# Página siguiente: la misma consulta con "after": pageInfo.endCursor
+query ServiceOrders($first: Int!, $after: String, $filter: ServiceOrderFilter, $sort: OrderSort!) {
+  serviceOrders(first: $first, after: $after, filter: $filter, sort: $sort) {
+    totalCount
+    pageInfo { hasNextPage endCursor }
+    edges { cursor node { ...OrderCard } }
+  }
+}
+
+query ServiceOrderDetail($id: ID!) {
+  serviceOrder(id: $id) {
+    ...OrderCard
+    description
+    startedAt
+    completedAt
+    evidence { ...EvidenceItem }
+    events { id type fromStatus toStatus note createdAt actor { id fullName } }
+  }
+}
+
+# { "input": { "idempotencyKey": "4f0c2c0e-6d0b-4c1e-9a51-0b8f3c1c7a11", "customerId": "...", "title": "Aire acondicionado sin enfriar",
+#   "priority": "HIGH", "location": { "address": "Av. Reforma 100, CDMX", "latitude": 19.4326, "longitude": -99.1332 } } }
+mutation CreateServiceOrder($input: CreateServiceOrderInput!) {
+  createServiceOrder(input: $input) { ...OrderCard }
+}
+
+# { "input": { "orderId": "...", "expectedVersion": 1, "technicianId": "..." } }
+mutation AssignTechnician($input: AssignTechnicianInput!) {
+  assignTechnician(input: $input) { ...OrderCard }
+}
+
+# { "input": { "orderId": "...", "expectedVersion": 4, "status": "COMPLETED", "note": "Se cambió el capacitor. Equipo enfriando." } }
+mutation ChangeOrderStatus($input: ChangeOrderStatusInput!) {
+  changeOrderStatus(input: $input) { ...OrderCard startedAt completedAt }
+}
+
+# { "input": { "orderId": "...", "expectedVersion": 2, "priority": "URGENT" } }
+mutation UpdateServiceOrder($input: UpdateServiceOrderInput!) {
+  updateServiceOrder(input: $input) { ...OrderCard description }
+}
+
+# ── Evidencia: 1) pedir URL, 2) PUT del archivo a uploadUrl, 3) registrar ──
+
+# { "input": { "orderId": "...", "contentType": "image/jpeg", "byteSize": 482113 } }
+mutation RequestPhotoUpload($input: RequestPhotoUploadInput!) {
+  requestPhotoUpload(input: $input) { uploadId uploadUrl headers { name value } expiresAt }
+}
+
+mutation AddPhotoEvidence($input: AddPhotoEvidenceInput!) {
+  addPhotoEvidence(input: $input) { ...EvidenceItem }
+}
+
+mutation AddNoteEvidence($input: AddNoteEvidenceInput!) {
+  addNoteEvidence(input: $input) { ...EvidenceItem }
+}
+
+# ── Administración ──
+
+# { "from": "2027-01-15T06:00:00.000Z", "to": "2027-01-16T06:00:00.000Z" }
+query DashboardMetrics($from: DateTime!, $to: DateTime!) {
+  dashboardMetrics(from: $from, to: $to) {
+    countsByStatus { status count }
+    activeCount
+    unassignedCount
+    urgentActiveCount
+    overdueCount
+    completedInPeriod
+    averageResolutionMinutes
+  }
+}
+
+query AssignableTechnicians($search: String) {
+  users(first: 50, filter: { role: TECHNICIAN, isActive: true, search: $search }) {
+    edges { node { id fullName phone } }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+
+# ── Tiempo real ──
+
+# Admin y lista del técnico: sin orderId. Detalle: con orderId.
+subscription ServiceOrderChanged($orderId: ID) {
+  serviceOrderChanged(orderId: $orderId) {
+    orderId
+    type
+    order { ...OrderCard updatedAt }
+    event { id type fromStatus toStatus note createdAt actor { id fullName } }
+  }
+}

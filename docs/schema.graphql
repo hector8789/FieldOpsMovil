@@ -1,0 +1,519 @@
+"""
+FieldOps: esquema GraphQL (SDL). Contrato entre server y mobile.
+
+Reglas generales
+- Toda operación exige `Authorization: Bearer <accessToken>`, salvo registerOrganization, login, refreshSession y logout.
+- La empresa (Organization) sale siempre del token. Ningún argumento la recibe.
+- Un recurso de otra empresa, o que el usuario no puede ver, responde NOT_FOUND.
+- Los errores llegan en `errors[].extensions.code` con un valor de ErrorCode.
+"""
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+"Fecha y hora ISO 8601 en UTC, por ejemplo 2027-01-15T14:30:00.000Z."
+scalar DateTime
+
+# ───────────── Enums ─────────────
+
+enum Role {
+  ADMIN
+  TECHNICIAN
+  "Usuario del cliente. Siempre pertenece a un Customer."
+  CLIENT
+}
+
+enum OrderStatus {
+  "Creada y sin técnico."
+  NEW
+  "Con técnico asignado, que aún no sale."
+  ASSIGNED
+  "El técnico va en camino."
+  EN_ROUTE
+  IN_PROGRESS
+  "En pausa. Exige una nota con el motivo."
+  ON_HOLD
+  "Terminada. Exige una nota de cierre."
+  COMPLETED
+  "Cancelada. Exige una nota con el motivo. Es un estado final."
+  CANCELLED
+}
+
+enum OrderPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum OrderSort {
+  "Más recientes primero."
+  CREATED_AT_DESC
+  "Próximas citas primero. Las órdenes sin fecha van al final."
+  SCHEDULED_AT_ASC
+  "URGENT primero. A igual prioridad, más recientes primero."
+  PRIORITY_DESC
+}
+
+enum EvidenceKind {
+  PHOTO
+  NOTE
+}
+
+enum OrderEventType {
+  CREATED
+  "Cambió título, descripción, prioridad, fecha o ubicación."
+  UPDATED
+  ASSIGNED
+  UNASSIGNED
+  STATUS_CHANGED
+  EVIDENCE_ADDED
+  "Un admin cambió si el cliente puede ver una evidencia."
+  EVIDENCE_VISIBILITY_CHANGED
+}
+
+"Valores posibles de `errors[].extensions.code` que define FieldOps."
+enum ErrorCode {
+  "Falta el token, venció o no es válido. La app intenta renovar la sesión una vez."
+  UNAUTHENTICATED
+  "El rol no permite la operación."
+  FORBIDDEN
+  NOT_FOUND
+  "Entrada no válida. `extensions.fields` trae [{ path, message }]."
+  BAD_USER_INPUT
+  "`expectedVersion` no coincide. La app recarga la orden."
+  VERSION_CONFLICT
+  "El cambio de estatus no está permitido desde el estatus actual."
+  INVALID_TRANSITION
+  "Choca con datos existentes, por ejemplo un correo ya registrado."
+  CONFLICT
+  RATE_LIMITED
+  INTERNAL_SERVER_ERROR
+}
+
+# ───────────── Tipos ─────────────
+
+type Organization {
+  id: ID!
+  name: String!
+  "Zona horaria IANA, por ejemplo America/Mexico_City. Define qué es «hoy» en las métricas."
+  timezone: String!
+}
+
+type User {
+  id: ID!
+  fullName: String!
+  role: Role!
+  "Null cuando quien consulta es CLIENT y no es su propio usuario."
+  email: String
+  "Null cuando quien consulta es CLIENT y no es su propio usuario."
+  phone: String
+  isActive: Boolean!
+  "Solo tiene valor en usuarios CLIENT."
+  customer: Customer
+  organization: Organization!
+  createdAt: DateTime!
+}
+
+"Empresa o persona que recibe el servicio."
+type Customer {
+  id: ID!
+  name: String!
+  contactName: String
+  email: String
+  phone: String
+  "Ubicación sugerida al crear una orden."
+  defaultLocation: Location
+  isActive: Boolean!
+  createdAt: DateTime!
+}
+
+type Location {
+  address: String!
+  "Null si no hay coordenadas. En ese caso la orden sale en la lista y no en el mapa."
+  latitude: Float
+  longitude: Float
+}
+
+type ServiceOrder {
+  id: ID!
+  "Folio legible y único dentro de la empresa, por ejemplo OS-000123."
+  code: String!
+  title: String!
+  description: String
+  status: OrderStatus!
+  priority: OrderPriority!
+  customer: Customer!
+  assignedTechnician: User
+  location: Location!
+  scheduledAt: DateTime
+  startedAt: DateTime
+  completedAt: DateTime
+  createdBy: User!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  "Sube en 1 con cada cambio de la orden, y no con las evidencias. Se envía de vuelta como `expectedVersion`."
+  version: Int!
+  "Estatus a los que quien consulta puede pasar la orden ahora con changeOrderStatus."
+  availableTransitions: [OrderStatus!]!
+  "De la más reciente a la más antigua, 30 como máximo por orden (después, CONFLICT). Una orden CANCELLED no admite evidencia nueva (CONFLICT). CLIENT solo recibe las visibles para él."
+  evidence: [Evidence!]!
+  "Historial, del más reciente al más antiguo, hasta 100. CLIENT no recibe UPDATED, UNASSIGNED ni los eventos de evidencia."
+  events: [ServiceOrderEvent!]!
+}
+
+type Evidence {
+  id: ID!
+  orderId: ID!
+  kind: EvidenceKind!
+  "Texto de la nota, o pie de foto."
+  note: String
+  "URL temporal de lectura (15 minutos). Null si kind es NOTE."
+  photoUrl: String
+  visibleToClient: Boolean!
+  "Cuándo se capturó en el teléfono."
+  capturedAt: DateTime!
+  createdBy: User!
+  createdAt: DateTime!
+}
+
+"Entrada inmutable del historial de una orden."
+type ServiceOrderEvent {
+  id: ID!
+  orderId: ID!
+  type: OrderEventType!
+  "Solo en STATUS_CHANGED, y en ASSIGNED o UNASSIGNED si además cambió el estatus."
+  fromStatus: OrderStatus
+  toStatus: OrderStatus
+  "Motivo o nota de cierre. CLIENT la recibe solo si toStatus es COMPLETED o CANCELLED."
+  note: String
+  actor: User!
+  createdAt: DateTime!
+}
+
+# ───────────── Paginación (cursor) ─────────────
+
+type PageInfo {
+  hasNextPage: Boolean!
+  endCursor: String
+}
+
+type ServiceOrderConnection {
+  edges: [ServiceOrderEdge!]!
+  pageInfo: PageInfo!
+  "Total con el filtro aplicado."
+  totalCount: Int!
+}
+
+type ServiceOrderEdge {
+  cursor: String!
+  node: ServiceOrder!
+}
+
+type CustomerConnection {
+  edges: [CustomerEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type CustomerEdge {
+  cursor: String!
+  node: Customer!
+}
+
+type UserConnection {
+  edges: [UserEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type UserEdge {
+  cursor: String!
+  node: User!
+}
+
+# ───────────── Métricas ─────────────
+
+type StatusCount {
+  status: OrderStatus!
+  count: Int!
+}
+
+type DashboardMetrics {
+  "Un elemento por cada OrderStatus, también los que están en 0. Cuenta todas las órdenes, sin importar el periodo."
+  countsByStatus: [StatusCount!]!
+  "Órdenes que no están COMPLETED ni CANCELLED."
+  activeCount: Int!
+  "Órdenes en NEW."
+  unassignedCount: Int!
+  "Órdenes activas con prioridad URGENT."
+  urgentActiveCount: Int!
+  "Órdenes activas cuyo scheduledAt ya pasó."
+  overdueCount: Int!
+  "Órdenes con completedAt dentro del periodo pedido."
+  completedInPeriod: Int!
+  "Promedio entre startedAt y completedAt de las completadas en el periodo. Null si no hubo."
+  averageResolutionMinutes: Float
+}
+
+# ───────────── Payloads ─────────────
+
+type AuthPayload {
+  "JWT de 15 minutos."
+  accessToken: String!
+  accessTokenExpiresAt: DateTime!
+  "Token opaco de 30 días y de un solo uso: cada renovación entrega uno nuevo."
+  refreshToken: String!
+  user: User!
+}
+
+type HttpHeader {
+  name: String!
+  value: String!
+}
+
+"Permiso temporal para subir una foto directo al almacenamiento."
+type UploadTicket {
+  "Se envía después en addPhotoEvidence."
+  uploadId: ID!
+  "La app hace PUT del archivo binario a esta URL, con `headers` tal cual."
+  uploadUrl: String!
+  headers: [HttpHeader!]!
+  expiresAt: DateTime!
+}
+
+type ServiceOrderChange {
+  orderId: ID!
+  type: OrderEventType!
+  "Orden actualizada. Null si quien escucha acaba de perder acceso (reasignación): la app la quita de su lista."
+  order: ServiceOrder
+  "Null si el evento no es visible para quien escucha."
+  event: ServiceOrderEvent
+}
+
+# ───────────── Inputs ─────────────
+
+input RegisterOrganizationInput {
+  organizationName: String!
+  "Zona horaria IANA."
+  timezone: String!
+  fullName: String!
+  email: String!
+  "De 10 a 72 bytes (72 es el límite de bcrypt)."
+  password: String!
+}
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+input LocationInput {
+  address: String!
+  "latitude y longitude van juntas o no van."
+  latitude: Float
+  longitude: Float
+}
+
+input ServiceOrderFilter {
+  "Vacío o ausente: todos los estatus."
+  statuses: [OrderStatus!]
+  priorities: [OrderPriority!]
+  "Solo ADMIN. Con otro rol responde FORBIDDEN."
+  technicianId: ID
+  "Solo ADMIN. Con otro rol responde FORBIDDEN."
+  customerId: ID
+  "Inclusive."
+  scheduledFrom: DateTime
+  "Exclusivo."
+  scheduledTo: DateTime
+  "Busca sin distinguir mayúsculas en folio, título, dirección y nombre del cliente. Mínimo 2 caracteres. El folio se busca por número exacto (OS-000123 o 123)."
+  search: String
+}
+
+input UserFilter {
+  role: Role
+  isActive: Boolean
+  "Busca en nombre y correo."
+  search: String
+}
+
+input CreateServiceOrderInput {
+  "UUID que genera la app. Un reintento con la misma clave devuelve la orden ya creada."
+  idempotencyKey: ID!
+  "Obligatorio para ADMIN. CLIENT lo omite: se usa su propio Customer."
+  customerId: ID
+  title: String!
+  description: String
+  "Solo ADMIN. Si se omite, MEDIUM."
+  priority: OrderPriority
+  scheduledAt: DateTime
+  location: LocationInput!
+  "Solo ADMIN. Si viene, la orden nace en ASSIGNED."
+  technicianId: ID
+}
+
+"Campo ausente: no cambia. Null explícito: borra el valor, solo en description y scheduledAt."
+input UpdateServiceOrderInput {
+  orderId: ID!
+  expectedVersion: Int!
+  title: String
+  description: String
+  priority: OrderPriority
+  scheduledAt: DateTime
+  location: LocationInput
+}
+
+input AssignTechnicianInput {
+  orderId: ID!
+  expectedVersion: Int!
+  "Null quita al técnico y devuelve la orden a NEW."
+  technicianId: ID
+}
+
+input ChangeOrderStatusInput {
+  orderId: ID!
+  expectedVersion: Int!
+  "No acepta NEW ni ASSIGNED: a esos se llega con assignTechnician."
+  status: OrderStatus!
+  "Obligatoria para ON_HOLD, COMPLETED y CANCELLED, y para reabrir una orden COMPLETED."
+  note: String
+}
+
+input RequestPhotoUploadInput {
+  orderId: ID!
+  "image/jpeg, image/png o image/webp. La app convierte HEIC a JPEG antes de subir."
+  contentType: String!
+  "Máximo 10 MB (10485760)."
+  byteSize: Int!
+}
+
+input AddPhotoEvidenceInput {
+  "UUID que genera la app, para reintentos seguros."
+  idempotencyKey: ID!
+  orderId: ID!
+  uploadId: ID!
+  caption: String
+  capturedAt: DateTime!
+  visibleToClient: Boolean! = false
+}
+
+input AddNoteEvidenceInput {
+  "UUID que genera la app, para reintentos seguros."
+  idempotencyKey: ID!
+  orderId: ID!
+  note: String!
+  capturedAt: DateTime!
+  visibleToClient: Boolean! = false
+}
+
+input CreateCustomerInput {
+  name: String!
+  contactName: String
+  email: String
+  phone: String
+  defaultLocation: LocationInput
+}
+
+input UpdateCustomerInput {
+  customerId: ID!
+  name: String
+  contactName: String
+  email: String
+  phone: String
+  defaultLocation: LocationInput
+  isActive: Boolean
+}
+
+input CreateUserInput {
+  fullName: String!
+  email: String!
+  phone: String
+  role: Role!
+  "Obligatorio si role es CLIENT. Prohibido en los demás."
+  customerId: ID
+  "El admin la comparte con la persona fuera de la app."
+  initialPassword: String!
+}
+
+input UpdateUserInput {
+  userId: ID!
+  fullName: String
+  phone: String
+  "false cierra sus sesiones. Falla con CONFLICT si es el último ADMIN activo o un técnico con órdenes activas."
+  isActive: Boolean
+}
+
+# ───────────── Operaciones ─────────────
+
+type Query {
+  "Usuario de la sesión. Roles: todos."
+  me: User!
+  """
+  Órdenes visibles para quien consulta. Roles: todos.
+  ADMIN ve las de su empresa, TECHNICIAN las que tiene asignadas, CLIENT las de su Customer.
+  `first` va de 1 a 100. El cursor solo vale con el mismo filtro y orden.
+  """
+  serviceOrders(first: Int! = 20, after: String, filter: ServiceOrderFilter, sort: OrderSort! = CREATED_AT_DESC): ServiceOrderConnection!
+  "Roles: todos, con el mismo alcance que serviceOrders."
+  serviceOrder(id: ID!): ServiceOrder!
+  "Roles: ADMIN. Orden: nombre ascendente."
+  customers(first: Int! = 20, after: String, search: String, isActive: Boolean): CustomerConnection!
+  "Roles: ADMIN."
+  customer(id: ID!): Customer!
+  "Roles: ADMIN. Orden: nombre ascendente. Para elegir técnico: filter { role: TECHNICIAN, isActive: true }."
+  users(first: Int! = 20, after: String, filter: UserFilter): UserConnection!
+  "Roles: ADMIN. Periodo [from, to), de 366 días como máximo."
+  dashboardMetrics(from: DateTime!, to: DateTime!): DashboardMetrics!
+}
+
+type Mutation {
+  "Pública. Crea la empresa y su primer ADMIN, e inicia sesión."
+  registerOrganization(input: RegisterOrganizationInput!): AuthPayload!
+  "Pública. Responde UNAUTHENTICATED sin decir si falló el correo o la contraseña."
+  login(input: LoginInput!): AuthPayload!
+  "Pública. Rota el refresh token. Si llega uno ya usado, se cierran todas las sesiones de esa familia."
+  refreshSession(refreshToken: String!): AuthPayload!
+  "Pública. Revoca el refresh token. Devuelve true aunque ya no exista."
+  logout(refreshToken: String!): Boolean!
+
+  "Roles: ADMIN, CLIENT. Responde CONFLICT si el Customer está inactivo."
+  createServiceOrder(input: CreateServiceOrderInput!): ServiceOrder!
+  "Roles: ADMIN. Responde CONFLICT si la orden está COMPLETED o CANCELLED."
+  updateServiceOrder(input: UpdateServiceOrderInput!): ServiceOrder!
+  "Roles: ADMIN. Válida en NEW, ASSIGNED, EN_ROUTE y ON_HOLD. Con técnico, la orden queda en ASSIGNED."
+  assignTechnician(input: AssignTechnicianInput!): ServiceOrder!
+  """
+  Roles: ADMIN, TECHNICIAN (sus órdenes) y CLIENT (solo CANCELLED desde NEW).
+  Si la orden ya está en el estatus pedido, la devuelve sin crear otro evento: así un reintento de red es seguro.
+  """
+  changeOrderStatus(input: ChangeOrderStatusInput!): ServiceOrder!
+
+  "Roles: ADMIN, TECHNICIAN (sus órdenes). Paso 1 de la foto: pedir la URL de subida."
+  requestPhotoUpload(input: RequestPhotoUploadInput!): UploadTicket!
+  "Roles: ADMIN, TECHNICIAN (sus órdenes). Paso 3 de la foto: registrarla cuando el PUT terminó."
+  addPhotoEvidence(input: AddPhotoEvidenceInput!): Evidence!
+  "Roles: ADMIN, TECHNICIAN (sus órdenes)."
+  addNoteEvidence(input: AddNoteEvidenceInput!): Evidence!
+  "Roles: ADMIN."
+  setEvidenceVisibility(evidenceId: ID!, visibleToClient: Boolean!): Evidence!
+
+  "Roles: ADMIN."
+  createCustomer(input: CreateCustomerInput!): Customer!
+  "Roles: ADMIN."
+  updateCustomer(input: UpdateCustomerInput!): Customer!
+  "Roles: ADMIN."
+  createUser(input: CreateUserInput!): User!
+  "Roles: ADMIN."
+  updateUser(input: UpdateUserInput!): User!
+}
+
+type Subscription {
+  """
+  Cambios en las órdenes visibles para quien escucha. Roles: todos, con el mismo alcance que serviceOrders.
+  Sin orderId llegan los de todas sus órdenes. Con orderId, solo los de esa.
+  """
+  serviceOrderChanged(orderId: ID): ServiceOrderChange!
+}
