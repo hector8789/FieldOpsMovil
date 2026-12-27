@@ -1,0 +1,60 @@
+fragment OrderCard on ServiceOrder {
+  id
+  code
+  title
+  status
+  priority
+  scheduledAt
+  version
+  availableTransitions
+  customer {
+    id
+    name
+  }
+  location {
+    address
+    latitude
+    longitude
+  }
+}
+
+fragment EvidenceItem on Evidence {
+  id
+  orderId
+  kind
+  note
+  photoUrl
+  capturedAt
+  createdBy {
+    id
+    fullName
+  }
+}
+
+fragment OrderDetail on ServiceOrder {
+  ...OrderCard
+  description
+  startedAt
+  completedAt
+  customer {
+    id
+    name
+    contactName
+    phone
+  }
+  evidence {
+    ...EvidenceItem
+  }
+  events {
+    id
+    type
+    fromStatus
+    toStatus
+    note
+    createdAt
+    actor {
+      id
+      fullName
+    }
+  }
+}

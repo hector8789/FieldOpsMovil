@@ -1,0 +1,61 @@
+query AssignedOrders($first: Int!, $after: String, $filter: ServiceOrderFilter, $sort: OrderSort!) {
+  serviceOrders(first: $first, after: $after, filter: $filter, sort: $sort) {
+    edges {
+      cursor
+      node {
+        ...OrderCard
+      }
+    }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
+    totalCount
+  }
+}
+
+query OrderDetail($id: ID!) {
+  serviceOrder(id: $id) {
+    ...OrderDetail
+  }
+}
+
+mutation ChangeOrderStatus($input: ChangeOrderStatusInput!) {
+  changeOrderStatus(input: $input) {
+    ...OrderDetail
+  }
+}
+
+mutation RequestPhotoUpload($input: RequestPhotoUploadInput!) {
+  requestPhotoUpload(input: $input) {
+    uploadId
+    uploadUrl
+    headers {
+      name
+      value
+    }
+    expiresAt
+  }
+}
+
+mutation AddPhotoEvidence($input: AddPhotoEvidenceInput!) {
+  addPhotoEvidence(input: $input) {
+    ...EvidenceItem
+  }
+}
+
+mutation AddNoteEvidence($input: AddNoteEvidenceInput!) {
+  addNoteEvidence(input: $input) {
+    ...EvidenceItem
+  }
+}
+
+subscription ServiceOrderChanged {
+  serviceOrderChanged {
+    orderId
+    type
+    order {
+      ...OrderDetail
+    }
+  }
+}

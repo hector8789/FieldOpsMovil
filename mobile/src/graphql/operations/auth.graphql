@@ -1,0 +1,27 @@
+fragment Session on AuthPayload {
+  accessToken
+  accessTokenExpiresAt
+  refreshToken
+  user {
+    id
+    fullName
+    email
+    role
+  }
+}
+
+mutation Login($input: LoginInput!) {
+  login(input: $input) {
+    ...Session
+  }
+}
+
+mutation RefreshSession($refreshToken: String!) {
+  refreshSession(refreshToken: $refreshToken) {
+    ...Session
+  }
+}
+
+mutation Logout($refreshToken: String!) {
+  logout(refreshToken: $refreshToken)
+}
