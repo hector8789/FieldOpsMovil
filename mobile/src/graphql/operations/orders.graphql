@@ -20,6 +20,28 @@ query OrderDetail($id: ID!) {
   }
 }
 
+# Lugar habitual del servicio, para no escribirlo en cada solicitud.
+query MyDefaultLocation {
+  me {
+    id
+    customer {
+      id
+      name
+      defaultLocation {
+        address
+        latitude
+        longitude
+      }
+    }
+  }
+}
+
+mutation CreateServiceOrder($input: CreateServiceOrderInput!) {
+  createServiceOrder(input: $input) {
+    ...OrderDetail
+  }
+}
+
 mutation ChangeOrderStatus($input: ChangeOrderStatusInput!) {
   changeOrderStatus(input: $input) {
     ...OrderDetail

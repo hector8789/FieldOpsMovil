@@ -3,6 +3,15 @@ import type { OrderPriority, OrderStatus } from '../graphql/generated';
 /** [título, cliente, dirección, prioridad, estatus, horas desde ahora, descripción] */
 type OrderSeed = readonly [string, number, string, OrderPriority, OrderStatus, number, string];
 
+/** Cliente de la cuenta de demostración, por posición en `customers`. */
+export const DEMO_CUSTOMER = 0;
+
+/** Evidencias iniciales: [orden, texto, visible para el cliente]. */
+export const evidence: readonly (readonly [number, string, boolean])[] = [
+  [20, 'Filtros nuevos en las tres unidades. Próximo cambio en seis meses.', true],
+  [20, 'Pedir más filtros al almacén antes de la siguiente visita.', false],
+];
+
 export const customers = [
   { name: 'Hotel Mirador', contactName: 'Lucía Paredes', phone: '+52 55 5550 0101' },
   { name: 'Clínica Santa Elena', contactName: 'Dr. Iván Robles', phone: '+52 55 5550 0102' },

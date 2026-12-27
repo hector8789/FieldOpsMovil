@@ -1,6 +1,6 @@
 # FieldOps
 
-SaaS para empresas que atienden órdenes de servicio en campo. El administrador reparte y sigue el trabajo desde un panel web, el técnico lo actualiza desde su teléfono, y cada cambio de estatus aparece en el panel sin refrescar.
+SaaS para empresas que atienden órdenes de servicio en campo. El administrador reparte y sigue el trabajo desde un panel web, el técnico lo actualiza desde su teléfono, el cliente pide servicios y sigue su avance, y cada cambio de estatus aparece en el panel sin refrescar.
 
 Proyecto de portafolio en TypeScript estricto: React Native, Node.js, GraphQL y Apollo sobre un solo contrato de API.
 
@@ -15,7 +15,7 @@ Primera versión, 27 de diciembre de 2026. Esta tabla es la referencia de lo que
 | `docs/` contrato GraphQL, modelo Prisma y matriz de transiciones | Listo |
 | `server/` Apollo Server, Prisma y PostgreSQL | Funciona, con datos de prueba y pruebas propias ([detalle](server/README.md)) |
 | `dashboard/` panel de administración | Funciona, comprobado contra `server/` |
-| `mobile/` app del técnico con Expo | Funciona en el navegador y en un emulador de Android con cámara virtual, comprobada contra `server/` ([detalle](mobile/README.md)). Falta probarla en un teléfono físico y en iOS |
+| `mobile/` app del técnico y del cliente con Expo | Funciona en el navegador, comprobada contra `server/`. Las pantallas del técnico se probaron además en un emulador de Android con cámara virtual ([detalle](mobile/README.md)). Falta probarla en un teléfono físico y en iOS |
 
 | App del técnico | Panel en el mismo momento |
 |---|---|
@@ -28,6 +28,16 @@ Primera versión, 27 de diciembre de 2026. Esta tabla es la referencia de lo que
 - **Evidencia.** Notas y fotos desde la galería, con subida al servidor.
 - **Tiempo real.** Los cambios que hace el administrador aparecen sin recargar.
 
+## Qué hace la app del cliente hoy
+
+| Sus órdenes | Solicitud | Evidencia compartida |
+|---|---|---|
+| ![Órdenes del cliente](mobile/capturas/cliente-lista.jpg) | ![Solicitud de servicio](mobile/capturas/cliente-solicitud.jpg) | ![Orden terminada con evidencia](mobile/capturas/cliente-detalle.jpg) |
+
+- **Solo lo suyo.** Ve las órdenes de su empresa y la evidencia que el administrador marca como visible. El motivo de una pausa y las notas internas no le llegan: lo filtra el servidor, no la app.
+- **Solicitudes.** Pide un servicio con su dirección habitual ya escrita y lo cancela mientras no tenga técnico.
+- **Tiempo real.** Ve al momento quién lo atiende, cada cambio de estatus y la evidencia que le comparten.
+
 ## Qué hace el panel hoy
 
 - **Cambios en vivo.** Una suscripción GraphQL por WebSocket actualiza la fila, el detalle y la actividad. Unos instantes después se recalculan las métricas y los totales.
@@ -35,10 +45,11 @@ Primera versión, 27 de diciembre de 2026. Esta tabla es la referencia de lo que
 - **Lista de órdenes.** Búsqueda por folio, título, cliente o dirección, filtros por estatus, prioridad y técnico, y paginación por cursor.
 - **Mapa.** Los mismos filtros que la lista, con un pin por orden según su estatus y una marca en las urgentes. Los pines que se taparían se agrupan, y cada cambio en vivo actualiza el suyo. Muestra hasta 100 órdenes, las de cita más próxima.
 - **Gestión.** Crear órdenes, asignar técnico y cambiar estatus o prioridad, con UI optimista que se revierte si el servidor rechaza el cambio.
+- **Evidencia para el cliente.** Cada nota o foto nace interna, y una casilla decide si el cliente la ve.
 - **Cortes de conexión.** El panel avisa, se reconecta solo y recupera los cambios que ocurrieron mientras tanto.
 - **Sesión.** Sigue abierta cuando vence el token o se reinicia el servidor. Access token en memoria y renovación única compartida entre peticiones simultáneas. Solo entra el rol Admin.
 
-El fondo del mapa es de [OpenStreetMap](https://www.openstreetmap.org/copyright) y no necesita cuenta ni clave. Su servidor público [no garantiza disponibilidad](https://operations.osmfoundation.org/policies/tiles/), así que para un uso comercial se cambia de proveedor con `VITE_MAP_TILE_URL` y `VITE_MAP_ATTRIBUTION`. Si el fondo no carga, los pines siguen funcionando. Una orden creada con una dirección distinta a la del cliente queda sin coordenadas: sale en la lista, y el mapa indica cuántas faltan.
+El fondo del mapa es de [OpenStreetMap](https://www.openstreetmap.org/copyright) y no necesita cuenta ni clave. Su servidor público [no garantiza disponibilidad](https://operations.osmfoundation.org/policies/tiles/), así que para un uso comercial se cambia de proveedor con `VITE_MAP_TILE_URL` y `VITE_MAP_ATTRIBUTION`. Si el fondo no carga, los pines siguen funcionando. Al crear una orden en una dirección distinta a la del cliente, el administrador pone el pin en el mapa. Si falta, como en las solicitudes a una dirección nueva, la orden sale en la lista, el mapa indica cuántas faltan y el pin se agrega desde el detalle. FieldOps no busca direcciones, para no enviar datos de los clientes a otro servicio.
 
 ## Arquitectura
 
@@ -46,7 +57,7 @@ El fondo del mapa es de [OpenStreetMap](https://www.openstreetmap.org/copyright)
 flowchart LR
   subgraph Clientes
     D["Dashboard<br/>React, Vite, Apollo Client"]
-    M["App del técnico<br/>React Native, Expo, Apollo Client"]
+    M["App del técnico y del cliente<br/>React Native, Expo, Apollo Client"]
   end
   C[["docs/schema.graphql<br/>contrato único"]]
   S["Servidor<br/>Node.js, Apollo Server, Prisma"]
@@ -117,7 +128,7 @@ fieldops/
 │   ├── src/resolvers/      GraphQL y rol de cada operación
 │   └── prisma/             modelo, migraciones y seed
 └── mobile/
-    ├── src/screens/        inicio de sesión, lista y detalle
+    ├── src/screens/        inicio de sesión, lista, detalle y solicitud
     ├── src/components/
     ├── src/hooks/
     ├── src/graphql/        operaciones y tipos generados
@@ -145,7 +156,7 @@ cp .env.example .env
 npm install
 npm run dev
 
-# Terminal 3: app del técnico
+# Terminal 3: app del técnico y del cliente
 cd mobile
 npm install
 EXPO_PUBLIC_GRAPHQL_URL=http://localhost:4000/graphql npm run web -- --port 8081
@@ -157,7 +168,7 @@ Para abrir la app en un teléfono, sigue [su README](mobile/README.md). Sin la v
 |---|---|---|
 | `admin@demo.fieldops.dev` | Admin | Panel |
 | `tecnico@demo.fieldops.dev` | Técnico | App móvil |
-| `cliente@demo.fieldops.dev` | Cliente | API |
+| `cliente@demo.fieldops.dev` | Cliente | App móvil |
 
 La contraseña de todas es `FieldOps-Demo-2027`. Son cuentas ficticias, solo para desarrollo.
 
@@ -201,8 +212,8 @@ subscription {
 ## Pruebas
 
 ```bash
-cd dashboard && npm test    # 19 pruebas de caché, sesión, periodo, mapa y pantalla
-cd mobile && npm test       # 20 pruebas de los flujos críticos
+cd dashboard && npm test    # 22 pruebas de caché, sesión, periodo, mapa y pantalla
+cd mobile && npm test       # 25 pruebas de los flujos críticos
 cd server && npm test       # 56 pruebas con HTTP, WebSocket, PostgreSQL y S3 reales; usa la base fieldops_test
 ```
 
@@ -225,10 +236,11 @@ Entra al panel, cambia un estatus como técnico desde fuera del navegador y fall
 2. Pon la app del técnico al lado, abre una orden asignada y toca **Voy en camino**. En el panel, mira **Actividad en vivo** y la barra **En camino**. Sin la app, `verify:live` hace el mismo cambio.
 3. Busca `clínica`, filtra por técnico y pulsa una barra de **Activas por estatus**: la lista y el mapa cambian a la vez. Quita los filtros y pulsa un pin con número para ver las órdenes de esa zona.
 4. Abre una orden sin asignar, elige un técnico, inicia el trabajo y pausa la orden: la nota es obligatoria.
-5. Detén la API con Ctrl+C. El panel pasa a **Sin conexión, reintentando** y conserva lo que ya estaba en pantalla. Al arrancarla de nuevo se reconecta sin volver a pedir la contraseña.
+5. En otra ventana, entra a la app como Cliente y solicita un servicio en una dirección nueva. Aparece en el panel sin recargar: ábrela, pulsa **Ubicar en el mapa** y asígnala. El cliente ve el nombre del técnico al momento.
+6. En una orden con evidencia, marca **Visible para el cliente** y mírala aparecer en su app.
+7. Detén la API con Ctrl+C. El panel pasa a **Sin conexión, reintentando** y conserva lo que ya estaba en pantalla. Al arrancarla de nuevo se reconecta sin volver a pedir la contraseña.
 
 ## Siguientes pasos
 
 - Probar la app en un teléfono físico, incluida la cámara, y en iOS.
-- Agregar las pantallas del Cliente. Hoy ese rol solo existe en la API.
-- Obtener las coordenadas al escribir una dirección nueva, para que toda orden salga en el mapa.
+- Administrar clientes y usuarios desde el panel. Hoy se hace por la API (`createCustomer`, `createUser`).

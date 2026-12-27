@@ -116,6 +116,15 @@ export const ORDER_DETAIL = graphql(`
   query OrderDetail($id: ID!) {
     serviceOrder(id: $id) {
       ...OrderFields
+      customer {
+        id
+        name
+        defaultLocation {
+          address
+          latitude
+          longitude
+        }
+      }
       description
       createdAt
       startedAt
@@ -125,6 +134,7 @@ export const ORDER_DETAIL = graphql(`
         kind
         note
         photoUrl
+        visibleToClient
         capturedAt
         createdBy {
           id
@@ -221,6 +231,23 @@ export const CHANGE_PRIORITY = graphql(`
   mutation ChangePriority($input: UpdateServiceOrderInput!) {
     updateServiceOrder(input: $input) {
       ...OrderFields
+    }
+  }
+`);
+
+export const CHANGE_LOCATION = graphql(`
+  mutation ChangeLocation($input: UpdateServiceOrderInput!) {
+    updateServiceOrder(input: $input) {
+      ...OrderFields
+    }
+  }
+`);
+
+export const SHARE_EVIDENCE = graphql(`
+  mutation ShareEvidence($evidenceId: ID!, $visibleToClient: Boolean!) {
+    setEvidenceVisibility(evidenceId: $evidenceId, visibleToClient: $visibleToClient) {
+      id
+      visibleToClient
     }
   }
 `);

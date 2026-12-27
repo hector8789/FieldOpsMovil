@@ -1,16 +1,24 @@
 import type { OrderFieldsFragment } from '../graphql/generated/graphql';
 
+export type Position = [latitude: number, longitude: number];
+
 export interface PlacedOrder {
   order: OrderFieldsFragment;
-  position: [latitude: number, longitude: number];
+  position: Position;
 }
 interface Point { x: number; y: number }
+
+/** Null si faltan coordenadas. */
+export const toPosition = (
+  location: { latitude: number | null; longitude: number | null } | null | undefined,
+): Position | null =>
+  location && location.latitude !== null && location.longitude !== null ? [location.latitude, location.longitude] : null;
 
 /** Las órdenes sin coordenadas se quedan solo en la lista. */
 export const placeOrders = (orders: OrderFieldsFragment[]): PlacedOrder[] =>
   orders.flatMap((order) => {
-    const { latitude, longitude } = order.location;
-    return latitude === null || longitude === null ? [] : [{ order, position: [latitude, longitude] }];
+    const position = toPosition(order.location);
+    return position ? [{ order, position }] : [];
   });
 
 /**
@@ -19,7 +27,7 @@ export const placeOrders = (orders: OrderFieldsFragment[]): PlacedOrder[] =>
  */
 export const groupByPixel = (
   placed: PlacedOrder[],
-  project: (position: PlacedOrder['position']) => Point,
+  project: (position: Position) => Point,
   distance: number,
 ): PlacedOrder[][] => {
   const groups: { at: Point; members: PlacedOrder[] }[] = [];

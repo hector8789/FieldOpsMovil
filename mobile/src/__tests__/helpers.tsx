@@ -27,9 +27,18 @@ export async function openOrders(options?: Parameters<typeof setup>[0]) {
   const context = setup(options);
   await render(<App services={context.services} />);
   await context.user.press(
-    await screen.findByRole('button', { name: 'Entrar con la cuenta de demostración' }),
+    await screen.findByRole('button', { name: 'Entrar como técnico' }),
   );
   await screen.findByText('Fuga en cuarto de máquinas');
+  return context;
+}
+
+/** Lo mismo con la cuenta del cliente. */
+export async function openAsClient(options?: Parameters<typeof setup>[0]) {
+  const context = setup(options);
+  await render(<App services={context.services} />);
+  await context.user.press(await screen.findByRole('button', { name: 'Entrar como cliente' }));
+  await screen.findByRole('button', { name: 'Solicitar servicio' });
   return context;
 }
 

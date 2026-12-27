@@ -5,17 +5,13 @@ import { MapContainer, Marker, Popup, TileLayer, Tooltip, useMap, ZoomControl } 
 import type { MapOrders } from '../hooks/useMapOrders';
 import { errorMessage } from '../lib/errors';
 import { PRIORITY_LABEL, STATUS_LABEL } from '../lib/labels';
+import { ATTRIBUTION, INITIAL_VIEW, TILE_URL } from '../lib/mapConfig';
 import { groupByPixel, placeOrders, type PlacedOrder } from '../lib/mapGroups';
 import { ICON_PATHS } from './Icon';
 import { Notice } from './Notice';
 import { StatusTag } from './Tags';
 
-const TILE_URL = import.meta.env.VITE_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const ATTRIBUTION = import.meta.env.VITE_MAP_ATTRIBUTION
-  || '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
 const PIN_SIZE = 32;
-/** Solo se ve mientras no hay ninguna orden que encuadrar: México completo. */
-const INITIAL_VIEW = { center: [23.6, -102.5] as [number, number], zoom: 4 };
 
 interface Props extends MapOrders {
   recentIds: ReadonlySet<string>;

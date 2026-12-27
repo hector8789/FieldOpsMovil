@@ -1,10 +1,13 @@
 import { useMutation, useQuery } from '@apollo/client/react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { OrderPriority } from '../graphql/generated/graphql';
 import { CREATE_ORDER, CUSTOMERS } from '../graphql/operations';
 import { errorMessage } from '../lib/errors';
 import { PRIORITIES, PRIORITY_LABEL } from '../lib/labels';
+import { toPosition, type Position } from '../lib/mapGroups';
 import { Notice } from './Notice';
+
+const LocationPicker = lazy(() => import('./LocationPicker'));
 
 interface Props {
   technicians: { id: string; fullName: string }[];
@@ -21,14 +24,18 @@ export const NewOrderDialog = ({ technicians, onCreated, onClose }: Props) => {
   const [form, setForm] = useState({
     customerId: '', title: '', address: '', priority: 'MEDIUM' as OrderPriority, technicianId: '', scheduledAt: '',
   });
+  /** Pin puesto a mano. Mientras sea null, vale el del cliente si no se editó su dirección. */
+  const [pin, setPin] = useState<Position | null>(null);
   const set = (changes: Partial<typeof form>): void => setForm((current) => ({ ...current, ...changes }));
   const options = customers.data?.customers.edges.map((e) => e.node) ?? [];
+
+  const suggested = options.find((c) => c.id === form.customerId)?.defaultLocation;
+  const suggestedPosition = suggested?.address === form.address ? toPosition(suggested) : null;
+  const position = pin ?? suggestedPosition;
 
   useEffect(() => dialog.current?.showModal(), []);
 
   const submit = async (): Promise<void> => {
-    const suggested = options.find((c) => c.id === form.customerId)?.defaultLocation;
-    const sameAddress = suggested?.address === form.address;
     try {
       const { data } = await create({
         variables: {
@@ -39,8 +46,7 @@ export const NewOrderDialog = ({ technicians, onCreated, onClose }: Props) => {
             priority: form.priority,
             location: {
               address: form.address.trim(),
-              // Las coordenadas sugeridas solo valen si no se editó la dirección.
-              ...(sameAddress && { latitude: suggested.latitude, longitude: suggested.longitude }),
+              ...(position && { latitude: position[0], longitude: position[1] }),
             },
             ...(form.technicianId && { technicianId: form.technicianId }),
             ...(form.scheduledAt && { scheduledAt: new Date(form.scheduledAt).toISOString() }),
@@ -64,10 +70,13 @@ export const NewOrderDialog = ({ technicians, onCreated, onClose }: Props) => {
           <select
             required
             value={form.customerId}
-            onChange={(e) => set({
-              customerId: e.target.value,
-              address: options.find((c) => c.id === e.target.value)?.defaultLocation?.address ?? form.address,
-            })}
+            onChange={(e) => {
+              setPin(null);
+              set({
+                customerId: e.target.value,
+                address: options.find((c) => c.id === e.target.value)?.defaultLocation?.address ?? form.address,
+              });
+            }}
           >
             <option value="">Elige un cliente</option>
             {options.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -81,6 +90,9 @@ export const NewOrderDialog = ({ technicians, onCreated, onClose }: Props) => {
           <span>Dirección</span>
           <input required value={form.address} onChange={(e) => set({ address: e.target.value })} />
         </label>
+        <Suspense fallback={<div className="map map-small map-loading muted">Cargando mapa</div>}>
+          <LocationPicker position={position} near={toPosition(suggested)} onChange={setPin} />
+        </Suspense>
         <div className="fields">
           <label>
             <span>Prioridad</span>

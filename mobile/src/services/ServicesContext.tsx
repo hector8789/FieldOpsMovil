@@ -20,6 +20,17 @@ export function ServicesProvider({ services, children }: { services: AppServices
   );
 }
 
+const ViewerContext = createContext<SessionData['user'] | null>(null);
+
+export const ViewerProvider = ViewerContext;
+
+/** Quien tiene la sesión abierta. Solo dentro de las pantallas con sesión. */
+export function useViewer(): SessionData['user'] {
+  const viewer = use(ViewerContext);
+  if (!viewer) throw new Error('useViewer necesita ViewerProvider');
+  return viewer;
+}
+
 export type AuthState =
   | { status: 'restoring' }
   | { status: 'signedOut' }

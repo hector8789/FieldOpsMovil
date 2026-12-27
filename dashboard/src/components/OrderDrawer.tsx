@@ -1,14 +1,17 @@
 import { useQuery } from '@apollo/client/react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { OrderPriority, OrderStatus } from '../graphql/generated/graphql';
 import { ORDER_DETAIL } from '../graphql/operations';
 import { useOrderActions } from '../hooks/useOrderActions';
 import { errorMessage } from '../lib/errors';
 import { formatDateTime } from '../lib/format';
 import { EVENT_LABEL, needsNote, PRIORITIES, PRIORITY_LABEL, STATUS_LABEL, transitionLabel } from '../lib/labels';
+import { toPosition, type Position } from '../lib/mapGroups';
 import { Icon } from './Icon';
 import { Notice } from './Notice';
 import { PriorityTag, StatusTag } from './Tags';
+
+const LocationPicker = lazy(() => import('./LocationPicker'));
 
 interface Props {
   orderId: string;
@@ -27,6 +30,8 @@ export const OrderDrawer = ({ orderId, technicians, changeKey, onChanged, onClos
   const actions = useOrderActions(() => { onChanged(); reload(); }, reload);
   const [pending, setPending] = useState<OrderStatus | null>(null);
   const [note, setNote] = useState('');
+  /** Undefined si no se está ubicando la orden; null si aún no se elige el punto. */
+  const [pin, setPin] = useState<Position | null | undefined>(undefined);
   const closeButton = useRef<HTMLButtonElement>(null);
   const order = data?.serviceOrder;
 
@@ -54,6 +59,10 @@ export const OrderDrawer = ({ orderId, technicians, changeKey, onChanged, onClos
       setNote('');
     }
   };
+  const savePin = async (): Promise<void> => {
+    if (order && pin && await actions.placeOnMap(order, pin)) setPin(undefined);
+  };
+  const position = order ? toPosition(order.location) : null;
   const canReassign = order !== undefined && REASSIGNABLE.includes(order.status);
   const isClosed = order?.status === 'COMPLETED' || order?.status === 'CANCELLED';
 
@@ -83,6 +92,27 @@ export const OrderDrawer = ({ orderId, technicians, changeKey, onChanged, onClos
             <dt>Dirección</dt><dd>{order.location.address}</dd>
             <dt>Cita</dt><dd>{formatDateTime(order.scheduledAt)}</dd>
           </dl>
+          {!isClosed && pin === undefined && (
+            <div className="place">
+              {!position && <span className="muted">Esta orden aún no sale en el mapa.</span>}
+              <button type="button" className="button" disabled={actions.busy} onClick={() => setPin(position)}>
+                {position ? 'Mover el pin' : 'Ubicar en el mapa'}
+              </button>
+            </div>
+          )}
+          {!isClosed && pin !== undefined && (
+            <div className="note-form">
+              <Suspense fallback={<div className="map map-small map-loading muted">Cargando mapa</div>}>
+                <LocationPicker position={pin} near={toPosition(order.customer.defaultLocation)} onChange={setPin} />
+              </Suspense>
+              <div className="dialog-actions">
+                <button type="button" className="button" onClick={() => setPin(undefined)}>Cancelar</button>
+                <button type="button" className="button button-primary" disabled={!pin || actions.busy} onClick={() => void savePin()}>
+                  Guardar ubicación
+                </button>
+              </div>
+            </div>
+          )}
           {order.description && <p>{order.description}</p>}
 
           <div className="fields">
@@ -156,6 +186,15 @@ export const OrderDrawer = ({ orderId, technicians, changeKey, onChanged, onClos
                     {item.photoUrl && <img src={item.photoUrl} alt={item.note ?? 'Foto de evidencia'} loading="lazy" />}
                     {item.note && <p>{item.note}</p>}
                     <span className="muted">{item.createdBy.fullName}, {formatDateTime(item.capturedAt)}</span>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={item.visibleToClient}
+                        disabled={actions.busy}
+                        onChange={(e) => void actions.shareEvidence(item.id, e.target.checked)}
+                      />
+                      <span>Visible para el cliente</span>
+                    </label>
                   </li>
                 ))}
               </ul>

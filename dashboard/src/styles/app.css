@@ -105,6 +105,10 @@ main { max-width: 1440px; margin: 0 auto; padding: 24px 28px 48px; }
 .map-block { margin-bottom: 14px; }
 /* isolation: los z-index internos de Leaflet no tapan el detalle ni el diálogo. */
 .map { position: relative; isolation: isolate; height: 320px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--sunken); }
+.map-small { height: 200px; }
+.picker { display: grid; gap: 6px; }
+.picker .button { justify-self: start; min-height: 32px; padding: 4px 12px; }
+.place { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .map-loading { display: grid; place-items: center; margin-bottom: 14px; }
 .map .leaflet-container { height: 100%; font: inherit; background: var(--sunken); }
 .map-message { position: absolute; z-index: 1000; top: 10px; left: 56px; right: 56px; display: grid; justify-items: center; pointer-events: none; }
@@ -189,10 +193,12 @@ tbody tr:hover, tbody tr[aria-selected='true'] { background: var(--sunken); }
 .note-form { display: grid; gap: 10px; }
 .history, .evidence { display: grid; gap: 14px; }
 .history li { display: grid; gap: 2px; padding-left: 12px; border-left: 2px solid var(--line); }
+.check { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.check input { width: 18px; min-height: 18px; margin: 0; accent-color: var(--accent); }
 .evidence img { width: 100%; border-radius: 7px; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 7px; background: var(--critical-bg); color: var(--critical); }
 
-dialog { width: min(480px, calc(100vw - 32px)); padding: 24px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+dialog { width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 24px; overflow-y: auto; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 dialog::backdrop { background: rgb(8 22 20 / 0.5); }
 dialog form, .login form { display: grid; gap: 14px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }

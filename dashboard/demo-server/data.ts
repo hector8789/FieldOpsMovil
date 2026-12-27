@@ -24,7 +24,11 @@ export interface Order {
   priority: Priority; customer: Customer; assignedTechnician: User | null; location: Location;
   scheduledAt: string | null; startedAt: string | null; completedAt: string | null;
   createdBy: User; createdAt: string; updatedAt: string; version: number;
-  evidence: never[]; events: OrderEvent[];
+  evidence: Evidence[]; events: OrderEvent[];
+}
+export interface Evidence {
+  id: string; orderId: string; kind: 'NOTE'; note: string; photoUrl: null; visibleToClient: boolean;
+  capturedAt: string; createdBy: User; createdAt: string;
 }
 
 const now = Date.now();
@@ -88,5 +92,11 @@ export const orders: Order[] = Array.from({ length: 48 }, (_, i) => {
     createdBy: admin, createdAt, updatedAt: createdAt, version: 1, evidence: [], events: [],
   };
   order.events.push(makeEvent(order, 'CREATED', admin, null, 'NEW', null, createdAt));
+  if (started && technician) {
+    order.evidence.push({
+      id: `ev-${i + 1}`, orderId: order.id, kind: 'NOTE', note: 'Diagnóstico inicial hecho en sitio.', photoUrl: null,
+      visibleToClient: false, capturedAt: order.startedAt!, createdBy: technician, createdAt: order.startedAt!,
+    });
+  }
   return order;
 });

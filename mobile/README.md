@@ -1,6 +1,6 @@
-# FieldOps: app móvil del técnico
+# FieldOps: app móvil del técnico y del cliente
 
-El técnico ve sus órdenes, cambia su estatus y deja evidencia con fotos y notas. Cada cambio se ve al instante y se revierte solo si el servidor no lo acepta.
+El técnico ve sus órdenes, cambia su estatus y deja evidencia con fotos y notas. El cliente solicita servicios y sigue los suyos. Cada cambio se ve al instante y se revierte solo si el servidor no lo acepta.
 
 Expo SDK 58 · React Native 0.88 · TypeScript estricto · Apollo Client 4 · React Navigation 7
 
@@ -16,7 +16,7 @@ npm install
 npm start          # abre en iOS, Android o web desde el menú de Expo
 ```
 
-Sin configurar nada, la app usa un servidor simulado en memoria y lo avisa abajo con «Datos simulados». Desde ahí se puede cortar la red para ver los reintentos. Entra con «Entrar con la cuenta de demostración».
+Sin configurar nada, la app usa un servidor simulado en memoria y lo avisa abajo con «Datos simulados». Desde ahí se puede cortar la red para ver los reintentos. Entra con «Entrar como técnico» o «Entrar como cliente».
 
 Para usar el backend real, levántalo con [su README](../server/README.md) y luego:
 
@@ -26,7 +26,7 @@ cp .env.example .env
 npm start -- --clear
 ```
 
-Cuenta del seed: `tecnico@demo.fieldops.dev`, contraseña `FieldOps-Demo-2027`. `localhost` cambia según dónde corre la app. Usa la misma dirección aquí y en `PUBLIC_URL` del servidor, que forma las URLs de las fotos:
+Cuentas del seed: `tecnico@demo.fieldops.dev` y `cliente@demo.fieldops.dev`, contraseña `FieldOps-Demo-2027`. `localhost` cambia según dónde corre la app. Usa la misma dirección aquí y en `PUBLIC_URL` del servidor, que forma las URLs de las fotos:
 
 | Dónde corre la app | Dirección |
 |---|---|
@@ -46,9 +46,9 @@ Una compilación *release* de Android bloquea `http`: publica el servidor con `h
 
 ```
 src/
-  screens/      Login, lista de órdenes, detalle
+  screens/      Login, lista de órdenes, detalle, solicitud de servicio
   components/   piezas de interfaz, sin acceso directo a la red
-  hooks/        useAssignedOrders, useChangeOrderStatus, useAddEvidence, useOrderUpdates
+  hooks/        useAssignedOrders, useChangeOrderStatus, useAddEvidence, useCreateRequest, useOrderUpdates
   graphql/      operaciones .graphql y tipos generados
   apollo/       cliente, enlaces, caché y persistencia
   auth/         sesión y almacenamiento seguro
@@ -60,6 +60,7 @@ src/
 ## Decisiones
 
 - **UI optimista:** `useChangeOrderStatus` escribe el estatus en la orden normalizada, así que lista y detalle cambian juntos. Si el cambio falla, Apollo descarta esa capa y vuelve el valor real. Los botones siguientes salen de `availableTransitions`: las reglas viven solo en el servidor.
+- **Roles:** técnico y cliente comparten lista y detalle. El rol solo cambia lo que se ofrece (`useViewer`); qué órdenes, evidencias y transiciones recibe cada uno lo decide el servidor.
 - **Conflictos:** cada cambio envía `expectedVersion`. Si otra persona movió la orden, la app la recarga y lo explica.
 - **Reintentos:** hasta 4 intentos con espera creciente, solo ante fallos de red o 5xx. Las mutaciones se reintentan solo si el esquema garantiza que repetirlas es seguro.
 - **Sesión:** los tokens viven en Keychain o Keystore. El refresh token es de un solo uso, así que las peticiones simultáneas comparten una renovación. Quedarse sin señal no cierra la sesión.
@@ -70,6 +71,7 @@ src/
 
 ## Límites conocidos
 
+- Las pantallas del cliente se probaron en el navegador. En Android solo se han recorrido las del técnico.
 - Un cambio hecho sin señal se reintenta unos segundos y luego se revierte. No hay cola que sobreviva a cerrar la app.
 - Si Android mata la app con la galería abierta, hay que volver a elegir la foto. Con la cámara se recupera.
 - La caché en disco no va cifrada. Los tokens sí.

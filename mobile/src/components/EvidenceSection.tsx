@@ -16,14 +16,20 @@ interface EvidenceSectionProps {
   orderId: string;
   evidence: readonly EvidenceItemFragment[];
   recovered?: RecoveredPhoto;
+  /** El cliente ve lo que se comparte con él, pero no agrega. */
+  readOnly?: boolean;
 }
 
-export function EvidenceSection({ orderId, evidence, recovered }: EvidenceSectionProps) {
+export function EvidenceSection({ orderId, evidence, recovered, readOnly = false }: EvidenceSectionProps) {
   return (
     <View style={styles.section}>
-      <EvidenceComposer orderId={orderId} recovered={recovered} />
+      {readOnly ? null : <EvidenceComposer orderId={orderId} recovered={recovered} />}
       {evidence.length === 0 ? (
-        <Text style={styles.muted}>Todavía no hay evidencias en esta orden.</Text>
+        <Text style={styles.muted}>
+          {readOnly
+            ? 'Cuando compartan fotos o notas del trabajo, aparecerán aquí.'
+            : 'Todavía no hay evidencias en esta orden.'}
+        </Text>
       ) : (
         evidence.map((item) => <EvidenceItem key={item.id} item={item} />)
       )}

@@ -8,7 +8,7 @@ import {
 } from '../apollo/cachePersistence';
 import { createApolloClient } from '../apollo/client';
 import { createSession, type Session } from '../auth/session';
-import type { SessionStorage } from '../auth/types';
+import { isAppRole, type AppRole, type SessionStorage } from '../auth/types';
 import {
   LoginDocument,
   LogoutDocument,
@@ -19,7 +19,7 @@ import type { PhotoService } from './photos';
 
 /** Control del servidor simulado. Null cuando la app habla con un servidor real. */
 export interface MockControls {
-  demoCredentials: LoginInput;
+  demoCredentials: Record<AppRole, LoginInput>;
   isOnline: () => boolean;
   setOnline: (online: boolean) => void;
 }
@@ -34,10 +34,10 @@ export interface AppServices {
   logout: () => Promise<void>;
 }
 
-/** La app es solo para técnicos. Las otras cuentas usan el dashboard. */
+/** El administrador trabaja en el panel web, así que no entra aquí. */
 export class WrongRoleError extends Error {
   constructor() {
-    super('Esta app es para técnicos. Entra al dashboard con tu cuenta.');
+    super('Esta app es para técnicos y clientes. Entra al panel web con tu cuenta.');
     this.name = 'WrongRoleError';
   }
 }
@@ -99,7 +99,7 @@ export function createServices(options: ServiceOptions): AppServices {
         fetchPolicy: 'no-cache',
       });
       if (!data) throw new Error('Respuesta vacía al iniciar sesión');
-      if (data.login.user.role !== 'TECHNICIAN') {
+      if (!isAppRole(data.login.user.role)) {
         void revoke(data.login.refreshToken);
         throw new WrongRoleError();
       }

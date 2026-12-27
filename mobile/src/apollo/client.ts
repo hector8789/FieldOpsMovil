@@ -16,6 +16,7 @@ import type { ObservableCache } from './cache';
  */
 const RETRY_SAFE_MUTATIONS = new Set([
   'ChangeOrderStatus',
+  'CreateServiceOrder',
   'AddNoteEvidence',
   'AddPhotoEvidence',
   'RequestPhotoUpload',
