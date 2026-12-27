@@ -103,7 +103,7 @@ export const OrderDrawer = ({ orderId, technicians, changeKey, onChanged, onClos
           {!isClosed && pin !== undefined && (
             <div className="note-form">
               <Suspense fallback={<div className="map map-small map-loading muted">Cargando mapa</div>}>
-                <LocationPicker position={pin} near={null} onChange={setPin} />
+                <LocationPicker position={pin} near={toPosition(order.customer.defaultLocation)} onChange={setPin} />
               </Suspense>
               <div className="dialog-actions">
                 <button type="button" className="button" onClick={() => setPin(undefined)}>Cancelar</button>

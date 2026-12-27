@@ -23,7 +23,8 @@ const metrics = (activeCount: number) => ({
 
 const detail = (changes: Parameters<typeof makeOrder>[0] = {}, evidence: object[] = []) => ({
   data: { serviceOrder: {
-    ...makeOrder(changes), description: null, createdAt: '2027-01-10T10:00:00.000Z', startedAt: null, completedAt: null, evidence, events: [],
+    ...makeOrder(changes), customer: { __typename: 'Customer', id: 'c-1', name: 'Hotel Mirador', defaultLocation: makeLocation(19.4, -99.1) },
+    description: null, createdAt: '2027-01-10T10:00:00.000Z', startedAt: null, completedAt: null, evidence, events: [],
   } },
 });
 
@@ -175,7 +176,7 @@ describe('DashboardScreen', () => {
   });
 
   it('ubica en el mapa una orden sin coordenadas sin cambiar su dirección', async () => {
-    const placed = makeOrder({ location: makeLocation(23.6, -102.5), version: 4 });
+    const placed = makeOrder({ location: makeLocation(19.4, -99.1), version: 4 });
     let saved = false;
     const { requests } = setup({
       OrderDetail: () => detail(saved ? placed : { location: makeLocation(null, null) }),
@@ -188,8 +189,10 @@ describe('DashboardScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Guardar ubicación' }));
 
     expect(await screen.findByRole('button', { name: 'Mover el pin' })).toBeInTheDocument();
+    // El mapa abre en la sede del cliente, así que su centro es ese punto.
     expect(requests.find((r) => r.name === 'ChangeLocation')?.variables.input).toEqual({
-      orderId: 'o-1', expectedVersion: 3, location: { address: 'Reforma 325', latitude: 23.6, longitude: -102.5 },
+      orderId: 'o-1', expectedVersion: 3,
+      location: { address: 'Reforma 325', latitude: expect.closeTo(19.4, 3), longitude: expect.closeTo(-99.1, 3) },
     });
   });
 

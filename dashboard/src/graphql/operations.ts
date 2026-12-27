@@ -116,6 +116,15 @@ export const ORDER_DETAIL = graphql(`
   query OrderDetail($id: ID!) {
     serviceOrder(id: $id) {
       ...OrderFields
+      customer {
+        id
+        name
+        defaultLocation {
+          address
+          latitude
+          longitude
+        }
+      }
       description
       createdAt
       startedAt
