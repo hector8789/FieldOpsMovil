@@ -16,8 +16,10 @@
     "@apollo/client": "^4.3.12",
     "graphql": "^17.1.0",
     "graphql-ws": "^6.5.0",
+    "leaflet": "^1.9.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-leaflet": "^5.0.0",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
@@ -32,6 +34,7 @@
     "@testing-library/user-event": "^14.6.15",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

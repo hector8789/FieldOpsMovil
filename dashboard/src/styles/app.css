@@ -102,6 +102,39 @@ main { max-width: 1440px; margin: 0 auto; padding: 24px 28px 48px; }
 .panel { padding: 18px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 .filters { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(120px, 1fr)); gap: 10px; margin: 14px 0; }
 
+.map-block { margin-bottom: 14px; }
+/* isolation: los z-index internos de Leaflet no tapan el detalle ni el diálogo. */
+.map { position: relative; isolation: isolate; height: 320px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--sunken); }
+.map-loading { display: grid; place-items: center; margin-bottom: 14px; }
+.map .leaflet-container { height: 100%; font: inherit; background: var(--sunken); }
+.map-message { position: absolute; z-index: 1000; top: 10px; left: 56px; right: 56px; display: grid; justify-items: center; pointer-events: none; }
+.map-message span { padding: 6px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+.map-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 8px; }
+.map-foot .button { min-height: 32px; padding: 4px 12px; }
+.pin { display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--surface); border-radius: 50%; background: var(--ink); color: var(--surface); box-shadow: 0 1px 5px rgb(0 0 0 / 0.45); font-weight: 700; font-size: 0.87rem; }
+.pin-en_route, .pin-in_progress, .pin-completed { background: var(--go); }
+.pin-on_hold { background: var(--warn); }
+.pin-cancelled { background: var(--muted); }
+.pin-urgent::after { content: '!'; position: absolute; top: -6px; right: -6px; display: grid; place-items: center; width: 17px; height: 17px; border: 2px solid var(--surface); border-radius: 50%; background: var(--critical); color: var(--surface); font-size: 0.7rem; line-height: 1; }
+.pin-selected { outline: 3px solid var(--accent); outline-offset: 1px; }
+.pin-changed-0 { animation: ping-a 2.5s ease-out; }
+.pin-changed-1 { animation: ping-b 2.5s ease-out; }
+@keyframes ping-a { 0%, 40% { box-shadow: 0 0 0 12px var(--flash); } }
+@keyframes ping-b { 0%, 40% { box-shadow: 0 0 0 12px var(--flash); } }
+.leaflet-marker-icon:focus-visible { outline: none; }
+.leaflet-marker-icon:focus-visible .pin { outline: 3px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.map .leaflet-popup-content-wrapper, .map .leaflet-popup-tip, .map .leaflet-tooltip { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.map .leaflet-tooltip::before { display: none; }
+.map .leaflet-popup-content { margin: 10px; font-size: 0.93rem; line-height: 1.4; }
+.map-group { display: grid; gap: 2px; max-height: 190px; overflow-y: auto; }
+.map-group button { display: grid; gap: 1px; width: 100%; padding: 6px 8px; background: none; border: 0; border-radius: 7px; text-align: left; }
+.map-group button:hover { background: var(--sunken); }
+.map-group strong { padding: 0 24px 4px 8px; }
+.map .leaflet-bar a, .map .leaflet-container .leaflet-control-attribution { background: var(--surface); color: var(--ink); border-color: var(--line); }
+.map .leaflet-container .leaflet-control-attribution { font-size: 0.75rem; }
+.map .leaflet-container .leaflet-control-attribution a { color: var(--accent); }
+
 .table-scroll { overflow-x: auto; margin: 0 -20px; }
 [aria-busy='true'] .table-scroll { opacity: 0.55; }
 table { width: 100%; border-collapse: collapse; }
@@ -182,7 +215,10 @@ dialog form, .login form { display: grid; gap: 14px; }
   .filters { grid-template-columns: 1fr 1fr; }
   .filter-search { grid-column: 1 / -1; }
 }
+@media (prefers-color-scheme: dark) {
+  .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition: none !important; }
-  .row-changed-0, .row-changed-1 { animation-timing-function: step-end; }
+  .row-changed-0, .row-changed-1, .pin-changed-0, .pin-changed-1 { animation-timing-function: step-end; }
 }

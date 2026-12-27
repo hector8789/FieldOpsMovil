@@ -21,6 +21,8 @@ export const ORDER_FIELDS = graphql(`
     }
     location {
       address
+      latitude
+      longitude
     }
   }
 `);
@@ -89,6 +91,19 @@ export const ORDERS = graphql(`
       }
       edges {
         cursor
+        node {
+          ...OrderFields
+        }
+      }
+    }
+  }
+`);
+
+export const MAP_ORDERS = graphql(`
+  query MapOrders($first: Int!, $filter: ServiceOrderFilter, $sort: OrderSort!) {
+    serviceOrders(first: $first, filter: $filter, sort: $sort) {
+      totalCount
+      edges {
         node {
           ...OrderFields
         }

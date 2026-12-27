@@ -1,5 +1,5 @@
 import { useQuery } from '@apollo/client/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { LiveBadge } from '../components/LiveBadge';
 import { LiveFeed } from '../components/LiveFeed';
@@ -14,10 +14,14 @@ import type { ViewerFieldsFragment } from '../graphql/generated/graphql';
 import { TECHNICIANS } from '../graphql/operations';
 import { useDebounced } from '../hooks/useDebounced';
 import { useLiveOrders } from '../hooks/useLiveOrders';
+import { useMapOrders } from '../hooks/useMapOrders';
 import { useMetrics } from '../hooks/useMetrics';
 import { INITIAL_FILTER, useOrders, type OrderFilterState } from '../hooks/useOrders';
 import { errorMessage } from '../lib/errors';
 import { initials } from '../lib/format';
+
+// Leaflet va en su propio archivo: la lista no espera a que se descargue.
+const OrdersMap = lazy(() => import('../components/OrdersMap'));
 
 const HIGHLIGHT_MS = 2_500;
 const NOBODY: { id: string; fullName: string }[] = [];
@@ -35,11 +39,12 @@ export const DashboardScreen = ({ viewer, onSignOut }: Props) => {
   const applied = useMemo(() => ({ ...filter, search }), [filter, search]);
 
   const list = useOrders(applied);
+  const map = useMapOrders(applied);
   const { metrics, error: metricsError, revalidate: revalidateMetrics } = useMetrics(viewer.organization.timezone);
   const technicians = useQuery(TECHNICIANS, { fetchPolicy: 'cache-first' }).data?.users.edges.map((e) => e.node) ?? NOBODY;
 
   // Si la red falla, se conserva lo que ya está en pantalla y el indicador en vivo avisa.
-  const revalidate = (): void => void Promise.allSettled([list.revalidate(), revalidateMetrics()]);
+  const revalidate = (): void => void Promise.allSettled([list.revalidate(), map.revalidate(), revalidateMetrics()]);
   const feed = useLiveOrders(revalidate);
   const recentIds = useRecentIds(feed[0]);
 
@@ -73,10 +78,13 @@ export const DashboardScreen = ({ viewer, onSignOut }: Props) => {
         <div className="columns">
           <section className="panel orders" aria-labelledby="orders-title" aria-busy={list.loading}>
             <div className="orders-head">
-              <h2 id="orders-title">Lista de órdenes</h2>
+              <h2 id="orders-title">Mapa y lista de órdenes</h2>
               <span className="muted" role="status">{list.totalCount === 1 ? '1 resultado' : `${list.totalCount} resultados`}</span>
             </div>
             <OrderFilters value={filter} technicians={technicians} onChange={change} />
+            <Suspense fallback={<div className="map map-loading muted">Cargando mapa</div>}>
+              <OrdersMap {...map} recentIds={recentIds} selectedId={selectedId} onOpen={setSelectedId} />
+            </Suspense>
             {list.error && <Notice message={errorMessage(list.error)} onRetry={() => void list.revalidate().catch(() => undefined)} />}
             {list.orders.length > 0 && (
               <OrdersTable orders={list.orders} recentIds={recentIds} selectedId={selectedId} onOpen={setSelectedId} />
