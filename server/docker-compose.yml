@@ -1,4 +1,5 @@
-# Solo la base de datos. La primera vez crea también la base de pruebas.
+# Base de datos y un almacenamiento S3 local. La primera vez crea también la base de pruebas.
+# El S3 lo usan las pruebas; el servidor guarda en disco salvo que pongas STORAGE_DRIVER=s3.
 services:
   postgres:
     image: postgres:16-alpine
@@ -16,5 +17,22 @@ services:
       interval: 5s
       retries: 10
 
+  s3:
+    image: versity/versitygw:v1.12.0
+    environment:
+      ROOT_ACCESS_KEY: fieldops
+      ROOT_SECRET_KEY: fieldops-dev-only
+    # Cada carpeta de /data es un bucket.
+    entrypoint: ["sh", "-c", "mkdir -p /data/fieldops && exec versitygw --health /health posix /data"]
+    ports:
+      - "127.0.0.1:7070:7070"
+    volumes:
+      - s3data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:7070/health"]
+      interval: 5s
+      retries: 10
+
 volumes:
   pgdata:
+  s3data:
