@@ -1,6 +1,6 @@
 /**
  * Prueba de punta a punta: abre el panel en Chromium, cambia un estatus como técnico
- * desde fuera del navegador y comprueba que el panel lo muestra sin recargar.
+ * desde fuera del navegador y comprueba que la lista y el mapa lo muestran sin recargar.
  *
  * Requiere el servidor y el panel en marcha. Variables: ver .env.example.
  */
@@ -52,6 +52,9 @@ try {
   const row = page.locator(`tr[data-order="${order.code}"]`);
   await page.getByText('1 resultado', { exact: true }).waitFor();
   await row.getByText('Asignada').waitFor();
+  const pin = (status: string) => page.getByRole('button', { name: new RegExp(`^${order.code}, .*, ${status}, prioridad`) });
+  await pin('Asignada').waitFor();
+  await page.waitForLoadState('networkidle');
   await page.screenshot({ path: `${SHOTS}/1-antes.png` });
   navigations = 0;
 
@@ -60,15 +63,17 @@ try {
     { i: { orderId: order.id, expectedVersion: order.version, status: 'EN_ROUTE' } }, login.accessToken);
   await row.getByText('En camino').waitFor({ timeout: 5_000 });
   const elapsed = Math.round(performance.now() - started);
+  await pin('En camino').waitFor({ timeout: 5_000 });
   await page.screenshot({ path: `${SHOTS}/2-despues.png` });
 
   if (navigations > 0) throw new Error('La página se recargó.');
   if (problems.length > 0) throw new Error(`Errores en la página: ${problems.join('; ')}`);
-  console.log(`OK: ${order.code} pasó de «Asignada» a «En camino» en pantalla en ${elapsed} ms, sin recargar.`);
+  console.log(`OK: ${order.code} pasó de «Asignada» a «En camino» en la lista en ${elapsed} ms y también en el mapa, sin recargar.`);
 
   await page.getByLabel('Buscar').fill('');
   await page.getByText('Cargar más').waitFor();
   await page.getByText('1 resultado', { exact: true }).waitFor({ state: 'detached' });
+  await page.waitForLoadState('networkidle');
   await page.screenshot({ path: `${SHOTS}/3-panel.png` });
   await page.locator(`tr[data-order]`).first().click();
   await page.getByRole('heading', { name: 'Historial' }).waitFor();

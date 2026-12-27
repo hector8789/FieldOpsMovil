@@ -14,7 +14,7 @@ import type { TypedDocumentNode as DocumentNode } from '@graphql-typed-document-
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
-    "\n  fragment OrderFields on ServiceOrder {\n    id\n    code\n    title\n    status\n    priority\n    version\n    scheduledAt\n    updatedAt\n    availableTransitions\n    customer {\n      id\n      name\n    }\n    assignedTechnician {\n      id\n      fullName\n    }\n    location {\n      address\n    }\n  }\n": typeof types.OrderFieldsFragmentDoc,
+    "\n  fragment OrderFields on ServiceOrder {\n    id\n    code\n    title\n    status\n    priority\n    version\n    scheduledAt\n    updatedAt\n    availableTransitions\n    customer {\n      id\n      name\n    }\n    assignedTechnician {\n      id\n      fullName\n    }\n    location {\n      address\n      latitude\n      longitude\n    }\n  }\n": typeof types.OrderFieldsFragmentDoc,
     "\n  fragment AuthFields on AuthPayload {\n    accessToken\n    accessTokenExpiresAt\n    refreshToken\n    user {\n      ...ViewerFields\n    }\n  }\n": typeof types.AuthFieldsFragmentDoc,
     "\n  fragment ViewerFields on User {\n    id\n    fullName\n    role\n    organization {\n      id\n      name\n      timezone\n    }\n  }\n": typeof types.ViewerFieldsFragmentDoc,
     "\n  mutation Login($input: LoginInput!) {\n    login(input: $input) {\n      ...AuthFields\n    }\n  }\n": typeof types.LoginDocument,
@@ -22,6 +22,7 @@ type Documents = {
     "\n  mutation Logout($refreshToken: String!) {\n    logout(refreshToken: $refreshToken)\n  }\n": typeof types.LogoutDocument,
     "\n  query Me {\n    me {\n      ...ViewerFields\n    }\n  }\n": typeof types.MeDocument,
     "\n  query Orders($first: Int!, $after: String, $filter: ServiceOrderFilter, $sort: OrderSort!) {\n    serviceOrders(first: $first, after: $after, filter: $filter, sort: $sort) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...OrderFields\n        }\n      }\n    }\n  }\n": typeof types.OrdersDocument,
+    "\n  query MapOrders($first: Int!, $filter: ServiceOrderFilter, $sort: OrderSort!) {\n    serviceOrders(first: $first, filter: $filter, sort: $sort) {\n      totalCount\n      edges {\n        node {\n          ...OrderFields\n        }\n      }\n    }\n  }\n": typeof types.MapOrdersDocument,
     "\n  query OrderDetail($id: ID!) {\n    serviceOrder(id: $id) {\n      ...OrderFields\n      description\n      createdAt\n      startedAt\n      completedAt\n      evidence {\n        id\n        kind\n        note\n        photoUrl\n        capturedAt\n        createdBy {\n          id\n          fullName\n        }\n      }\n      events {\n        ...EventFields\n      }\n    }\n  }\n": typeof types.OrderDetailDocument,
     "\n  fragment EventFields on ServiceOrderEvent {\n    id\n    type\n    fromStatus\n    toStatus\n    note\n    createdAt\n    actor {\n      id\n      fullName\n    }\n  }\n": typeof types.EventFieldsFragmentDoc,
     "\n  query Metrics($from: DateTime!, $to: DateTime!) {\n    dashboardMetrics(from: $from, to: $to) {\n      activeCount\n      unassignedCount\n      overdueCount\n      urgentActiveCount\n      completedInPeriod\n      averageResolutionMinutes\n      countsByStatus {\n        status\n        count\n      }\n    }\n  }\n": typeof types.MetricsDocument,
@@ -34,7 +35,7 @@ type Documents = {
     "\n  subscription OrderChanged {\n    serviceOrderChanged {\n      orderId\n      type\n      order {\n        ...OrderFields\n      }\n      event {\n        ...EventFields\n      }\n    }\n  }\n": typeof types.OrderChangedDocument,
 };
 const documents: Documents = {
-    "\n  fragment OrderFields on ServiceOrder {\n    id\n    code\n    title\n    status\n    priority\n    version\n    scheduledAt\n    updatedAt\n    availableTransitions\n    customer {\n      id\n      name\n    }\n    assignedTechnician {\n      id\n      fullName\n    }\n    location {\n      address\n    }\n  }\n": types.OrderFieldsFragmentDoc,
+    "\n  fragment OrderFields on ServiceOrder {\n    id\n    code\n    title\n    status\n    priority\n    version\n    scheduledAt\n    updatedAt\n    availableTransitions\n    customer {\n      id\n      name\n    }\n    assignedTechnician {\n      id\n      fullName\n    }\n    location {\n      address\n      latitude\n      longitude\n    }\n  }\n": types.OrderFieldsFragmentDoc,
     "\n  fragment AuthFields on AuthPayload {\n    accessToken\n    accessTokenExpiresAt\n    refreshToken\n    user {\n      ...ViewerFields\n    }\n  }\n": types.AuthFieldsFragmentDoc,
     "\n  fragment ViewerFields on User {\n    id\n    fullName\n    role\n    organization {\n      id\n      name\n      timezone\n    }\n  }\n": types.ViewerFieldsFragmentDoc,
     "\n  mutation Login($input: LoginInput!) {\n    login(input: $input) {\n      ...AuthFields\n    }\n  }\n": types.LoginDocument,
@@ -42,6 +43,7 @@ const documents: Documents = {
     "\n  mutation Logout($refreshToken: String!) {\n    logout(refreshToken: $refreshToken)\n  }\n": types.LogoutDocument,
     "\n  query Me {\n    me {\n      ...ViewerFields\n    }\n  }\n": types.MeDocument,
     "\n  query Orders($first: Int!, $after: String, $filter: ServiceOrderFilter, $sort: OrderSort!) {\n    serviceOrders(first: $first, after: $after, filter: $filter, sort: $sort) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...OrderFields\n        }\n      }\n    }\n  }\n": types.OrdersDocument,
+    "\n  query MapOrders($first: Int!, $filter: ServiceOrderFilter, $sort: OrderSort!) {\n    serviceOrders(first: $first, filter: $filter, sort: $sort) {\n      totalCount\n      edges {\n        node {\n          ...OrderFields\n        }\n      }\n    }\n  }\n": types.MapOrdersDocument,
     "\n  query OrderDetail($id: ID!) {\n    serviceOrder(id: $id) {\n      ...OrderFields\n      description\n      createdAt\n      startedAt\n      completedAt\n      evidence {\n        id\n        kind\n        note\n        photoUrl\n        capturedAt\n        createdBy {\n          id\n          fullName\n        }\n      }\n      events {\n        ...EventFields\n      }\n    }\n  }\n": types.OrderDetailDocument,
     "\n  fragment EventFields on ServiceOrderEvent {\n    id\n    type\n    fromStatus\n    toStatus\n    note\n    createdAt\n    actor {\n      id\n      fullName\n    }\n  }\n": types.EventFieldsFragmentDoc,
     "\n  query Metrics($from: DateTime!, $to: DateTime!) {\n    dashboardMetrics(from: $from, to: $to) {\n      activeCount\n      unassignedCount\n      overdueCount\n      urgentActiveCount\n      completedInPeriod\n      averageResolutionMinutes\n      countsByStatus {\n        status\n        count\n      }\n    }\n  }\n": types.MetricsDocument,
@@ -71,7 +73,7 @@ export function graphql(source: string): unknown;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  fragment OrderFields on ServiceOrder {\n    id\n    code\n    title\n    status\n    priority\n    version\n    scheduledAt\n    updatedAt\n    availableTransitions\n    customer {\n      id\n      name\n    }\n    assignedTechnician {\n      id\n      fullName\n    }\n    location {\n      address\n    }\n  }\n"): (typeof documents)["\n  fragment OrderFields on ServiceOrder {\n    id\n    code\n    title\n    status\n    priority\n    version\n    scheduledAt\n    updatedAt\n    availableTransitions\n    customer {\n      id\n      name\n    }\n    assignedTechnician {\n      id\n      fullName\n    }\n    location {\n      address\n    }\n  }\n"];
+export function graphql(source: "\n  fragment OrderFields on ServiceOrder {\n    id\n    code\n    title\n    status\n    priority\n    version\n    scheduledAt\n    updatedAt\n    availableTransitions\n    customer {\n      id\n      name\n    }\n    assignedTechnician {\n      id\n      fullName\n    }\n    location {\n      address\n      latitude\n      longitude\n    }\n  }\n"): (typeof documents)["\n  fragment OrderFields on ServiceOrder {\n    id\n    code\n    title\n    status\n    priority\n    version\n    scheduledAt\n    updatedAt\n    availableTransitions\n    customer {\n      id\n      name\n    }\n    assignedTechnician {\n      id\n      fullName\n    }\n    location {\n      address\n      latitude\n      longitude\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -100,6 +102,10 @@ export function graphql(source: "\n  query Me {\n    me {\n      ...ViewerFields
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query Orders($first: Int!, $after: String, $filter: ServiceOrderFilter, $sort: OrderSort!) {\n    serviceOrders(first: $first, after: $after, filter: $filter, sort: $sort) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...OrderFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query Orders($first: Int!, $after: String, $filter: ServiceOrderFilter, $sort: OrderSort!) {\n    serviceOrders(first: $first, after: $after, filter: $filter, sort: $sort) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...OrderFields\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query MapOrders($first: Int!, $filter: ServiceOrderFilter, $sort: OrderSort!) {\n    serviceOrders(first: $first, filter: $filter, sort: $sort) {\n      totalCount\n      edges {\n        node {\n          ...OrderFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query MapOrders($first: Int!, $filter: ServiceOrderFilter, $sort: OrderSort!) {\n    serviceOrders(first: $first, filter: $filter, sort: $sort) {\n      totalCount\n      edges {\n        node {\n          ...OrderFields\n        }\n      }\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

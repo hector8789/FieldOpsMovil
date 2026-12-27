@@ -15,7 +15,7 @@ Primera versión, 27 de diciembre de 2026. Esta tabla es la referencia de lo que
 | `docs/` contrato GraphQL, modelo Prisma y matriz de transiciones | Listo |
 | `server/` Apollo Server, Prisma y PostgreSQL | Funciona, con datos de prueba y pruebas propias ([detalle](server/README.md)) |
 | `dashboard/` panel de administración | Funciona, comprobado contra `server/` |
-| `mobile/` app del técnico con Expo | Funciona en el navegador a tamaño de teléfono, comprobada contra `server/` ([detalle](mobile/README.md)). Falta probarla en un teléfono o emulador, y la cámara |
+| `mobile/` app del técnico con Expo | Funciona en el navegador y en un emulador de Android con cámara virtual, comprobada contra `server/` ([detalle](mobile/README.md)). Falta probarla en un teléfono físico y en iOS |
 
 | App del técnico | Panel en el mismo momento |
 |---|---|
@@ -33,11 +33,12 @@ Primera versión, 27 de diciembre de 2026. Esta tabla es la referencia de lo que
 - **Cambios en vivo.** Una suscripción GraphQL por WebSocket actualiza la fila, el detalle y la actividad. Unos instantes después se recalculan las métricas y los totales.
 - **Métricas.** Activas, urgentes, sin asignar, atrasadas, completadas hoy y tiempo promedio. «Hoy» se calcula en la zona horaria de la empresa.
 - **Lista de órdenes.** Búsqueda por folio, título, cliente o dirección, filtros por estatus, prioridad y técnico, y paginación por cursor.
+- **Mapa.** Los mismos filtros que la lista, con un pin por orden según su estatus y una marca en las urgentes. Los pines que se taparían se agrupan, y cada cambio en vivo actualiza el suyo. Muestra hasta 100 órdenes, las de cita más próxima.
 - **Gestión.** Crear órdenes, asignar técnico y cambiar estatus o prioridad, con UI optimista que se revierte si el servidor rechaza el cambio.
 - **Cortes de conexión.** El panel avisa, se reconecta solo y recupera los cambios que ocurrieron mientras tanto.
 - **Sesión.** Sigue abierta cuando vence el token o se reinicia el servidor. Access token en memoria y renovación única compartida entre peticiones simultáneas. Solo entra el rol Admin.
 
-Todavía no hay mapa: las órdenes activas se muestran en lista.
+El fondo del mapa es de [OpenStreetMap](https://www.openstreetmap.org/copyright) y no necesita cuenta ni clave. Su servidor público [no garantiza disponibilidad](https://operations.osmfoundation.org/policies/tiles/), así que para un uso comercial se cambia de proveedor con `VITE_MAP_TILE_URL` y `VITE_MAP_ATTRIBUTION`. Si el fondo no carga, los pines siguen funcionando. Una orden creada con una dirección distinta a la del cliente queda sin coordenadas: sale en la lista, y el mapa indica cuántas faltan.
 
 ## Arquitectura
 
@@ -93,6 +94,7 @@ sequenceDiagram
 | Revalidar después de cada ráfaga | La caché no puede deducir totales ni qué órdenes entran o salen de un filtro |
 | `expectedVersion` en cada cambio | Si dos personas editan la misma orden, la segunda recibe un aviso en lugar de pisar el cambio |
 | Reintentos de red selectivos | Solo se repiten consultas y mutaciones que el servidor puede reconocer como reintento |
+| El mapa hace su propia consulta | Muestra todas las órdenes del filtro, no solo la página cargada en la lista. Ambas comparten las mismas órdenes en la caché |
 | Tipos generados desde el esquema | Un cambio incompatible en el contrato rompe la compilación y no la demo |
 
 ### Carpetas
@@ -199,9 +201,9 @@ subscription {
 ## Pruebas
 
 ```bash
-cd dashboard && npm test    # 13 pruebas de caché, sesión, periodo y pantalla
-cd mobile && npm test       # 19 pruebas de los flujos críticos
-cd server && npm test       # 51 pruebas con HTTP, WebSocket y PostgreSQL reales; usa la base fieldops_test
+cd dashboard && npm test    # 19 pruebas de caché, sesión, periodo, mapa y pantalla
+cd mobile && npm test       # 20 pruebas de los flujos críticos
+cd server && npm test       # 56 pruebas con HTTP, WebSocket, PostgreSQL y S3 reales; usa la base fieldops_test
 ```
 
 La prueba de punta a punta necesita la API y el panel en marcha, y Google Chrome:
@@ -215,18 +217,18 @@ VERIFY_PASSWORD=FieldOps-Demo-2027 \
 npm run verify:live
 ```
 
-Entra al panel, cambia un estatus como técnico desde fuera del navegador y falla si la página se recarga o si el cambio no aparece en 5 segundos. En la última ejecución local, con PostgreSQL, apareció en 49 ms. También guarda las capturas de `dashboard/docs/capturas/`. Sin esas variables usa el servidor simulado.
+Entra al panel, cambia un estatus como técnico desde fuera del navegador y falla si la página se recarga o si el cambio no aparece en 5 segundos en la lista y en el mapa. En la última ejecución local, con PostgreSQL, apareció en la lista en 48 ms. También guarda las capturas 1 a 4 de `dashboard/docs/capturas/`. Sin esas variables usa el servidor simulado.
 
 ## Guía de demo
 
 1. Abre el panel, entra como Admin y comprueba que arriba diga **En vivo**.
 2. Pon la app del técnico al lado, abre una orden asignada y toca **Voy en camino**. En el panel, mira **Actividad en vivo** y la barra **En camino**. Sin la app, `verify:live` hace el mismo cambio.
-3. Busca `clínica`, filtra por técnico y pulsa una barra de **Activas por estatus**.
+3. Busca `clínica`, filtra por técnico y pulsa una barra de **Activas por estatus**: la lista y el mapa cambian a la vez. Quita los filtros y pulsa un pin con número para ver las órdenes de esa zona.
 4. Abre una orden sin asignar, elige un técnico, inicia el trabajo y pausa la orden: la nota es obligatoria.
 5. Detén la API con Ctrl+C. El panel pasa a **Sin conexión, reintentando** y conserva lo que ya estaba en pantalla. Al arrancarla de nuevo se reconecta sin volver a pedir la contraseña.
 
 ## Siguientes pasos
 
-- Probar la app en un teléfono o emulador, incluida la cámara.
+- Probar la app en un teléfono físico, incluida la cámara, y en iOS.
 - Agregar las pantallas del Cliente. Hoy ese rol solo existe en la API.
-- Agregar el mapa de órdenes activas.
+- Obtener las coordenadas al escribir una dirección nueva, para que toda orden salga en el mapa.

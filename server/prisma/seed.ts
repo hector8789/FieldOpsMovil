@@ -15,11 +15,20 @@ const db = createPrisma(env.DATABASE_URL);
 const now = Date.now();
 const ago = (ms: number) => new Date(now - ms);
 
+/** Clientes ficticios en calles reales. Las coordenadas son aproximadas. */
 const SITES = [
   { name: "Hotel Mirador", contact: "Laura Peña", address: "Av. Paseo de la Reforma 325, Cuauhtémoc, CDMX", lat: 19.4285, lng: -99.1663 },
   { name: "Clínica Santa Elena", contact: "Dr. Iván Robles", address: "Av. Insurgentes Sur 1602, Benito Juárez, CDMX", lat: 19.3687, lng: -99.1802 },
   { name: "Restaurante La Hacienda", contact: "Marta Solís", address: "Calle Durango 200, Roma Norte, CDMX", lat: 19.4204, lng: -99.1684 },
   { name: "Logística del Valle", contact: "Óscar Núñez", address: "Calz. Vallejo 750, Azcapotzalco, CDMX", lat: 19.4883, lng: -99.1519 },
+  { name: "Colegio Los Álamos", contact: "Rosa Medina", address: "Av. Toluca 540, Álvaro Obregón, CDMX", lat: 19.3489, lng: -99.2157 },
+  { name: "Panadería La Espiga", contact: "Tomás Rangel", address: "Av. División del Norte 2700, Coyoacán, CDMX", lat: 19.3476, lng: -99.1486 },
+  { name: "Oficinas Polanco 45", contact: "Elena Fuentes", address: "Av. Presidente Masaryk 201, Polanco, CDMX", lat: 19.4318, lng: -99.1899 },
+  { name: "Farmacia San Rafael", contact: "Hugo Bernal", address: "Calle Serapio Rendón 60, San Rafael, CDMX", lat: 19.4369, lng: -99.1625 },
+  { name: "Mercado Portales", contact: "Irene Castro", address: "Calz. Santa Cruz 100, Portales, CDMX", lat: 19.3703, lng: -99.1452 },
+  { name: "Gimnasio Impulso", contact: "Pablo Serrano", address: "Av. Ermita Iztapalapa 1300, Iztapalapa, CDMX", lat: 19.3557, lng: -99.1002 },
+  { name: "Imprenta Oriente", contact: "Nadia Flores", address: "Calz. Ignacio Zaragoza 700, Venustiano Carranza, CDMX", lat: 19.4146, lng: -99.0927 },
+  { name: "Residencial Lindavista", contact: "Jorge Tapia", address: "Av. Montevideo 300, Lindavista, CDMX", lat: 19.4892, lng: -99.1309 },
 ] as const;
 
 const JOBS = [
@@ -132,8 +141,8 @@ async function main() {
         status,
         priority: PRIORITIES[(i * 2 + Math.floor(i / 5)) % PRIORITIES.length]!,
         address: site.address,
-        latitude: site.lat + ((i % 5) - 2) * 0.004,
-        longitude: site.lng + ((i % 3) - 1) * 0.004,
+        latitude: site.lat,
+        longitude: site.lng,
         // Las activas quedan entre ayer y los próximos días; una de cada ocho no tiene cita.
         scheduledAt:
           i % 8 === 7

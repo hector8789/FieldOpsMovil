@@ -1,13 +1,13 @@
 import { ApolloClient, ApolloLink, Observable } from '@apollo/client';
 import { ApolloProvider } from '@apollo/client/react';
 import { MockSubscriptionLink } from '@apollo/client/testing';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GraphQLError } from 'graphql';
 import { describe, expect, it } from 'vitest';
 import { createCache } from '../src/lib/cache';
 import { DashboardScreen } from '../src/screens/DashboardScreen';
-import { makeOrder } from './fixtures';
+import { makeLocation, makeOrder } from './fixtures';
 
 const viewer = {
   id: 'u-9', fullName: 'Laura Méndez', role: 'ADMIN' as const,
@@ -36,6 +36,7 @@ const setup = (overrides: Record<string, Handler> = {}) => {
   });
   const handlers: Record<string, Handler> = {
     Orders: () => list(makeOrder()),
+    MapOrders: () => list(makeOrder()),
     Metrics: () => ({ data: metrics(1) }),
     Technicians: () => ({ data: { users: { __typename: 'UserConnection', edges: [] } } }),
     OrderDetail: () => ({ data: { serviceOrder: {
@@ -89,6 +90,36 @@ describe('DashboardScreen', () => {
     push(makeOrder({ status: 'IN_PROGRESS', version: 5 }));
     await waitFor(() => expect(count('Metrics')).toBe(before + 1), { timeout: 2_000 });
     expect(count('Orders')).toBe(2);
+  });
+
+  it('actualiza el pin del mapa con el mismo evento y abre el detalle al pulsarlo', async () => {
+    const { push, count } = setup();
+    const pin = await screen.findByRole('button', { name: /^OS-000001, Fuga en cocina, Asignada/ });
+    expect(pin).toBeInTheDocument();
+    const before = count('MapOrders');
+
+    push(makeOrder({ status: 'EN_ROUTE', version: 4 }));
+    const updated = await screen.findByRole('button', { name: /^OS-000001, Fuga en cocina, En camino/ });
+    expect(count('MapOrders')).toBe(before);
+
+    // userEvent no manda coordenadas del puntero, y Leaflet las usa al procesar el clic.
+    fireEvent.click(updated, { clientX: 0, clientY: 0 });
+    expect(await screen.findByRole('complementary', { name: 'Detalle de la orden' })).toBeInTheDocument();
+  });
+
+  it('abre el detalle desde el pin con el teclado', async () => {
+    setup();
+    fireEvent.keyDown(await screen.findByRole('button', { name: /^OS-000001/ }), { key: 'Enter' });
+    expect(await screen.findByRole('complementary', { name: 'Detalle de la orden' })).toBeInTheDocument();
+  });
+
+  it('avisa de las órdenes sin coordenadas en lugar de omitirlas en silencio', async () => {
+    const order = makeOrder({ location: makeLocation(null, null) });
+    setup({ MapOrders: () => ({ data: { serviceOrders: {
+      __typename: 'ServiceOrderConnection', totalCount: 1, edges: [{ __typename: 'ServiceOrderEdge', node: order }],
+    } } }) });
+    expect(await screen.findByText('0 órdenes en el mapa, 1 sin coordenadas')).toBeInTheDocument();
+    expect(screen.getByText('Ninguna orden de este filtro tiene ubicación.')).toBeInTheDocument();
   });
 
   it('manda la búsqueda al servidor una vez que se deja de escribir', async () => {
