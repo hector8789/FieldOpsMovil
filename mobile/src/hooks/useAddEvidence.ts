@@ -10,7 +10,7 @@ import {
   RequestPhotoUploadDocument,
   type EvidenceItemFragment,
 } from '../graphql/generated';
-import type { PickedPhoto } from '../services/photos';
+import type { PickedPhoto, RecoveredPhoto } from '../services/photos';
 import { useServices } from '../services/ServicesContext';
 
 /** Agrega la evidencia al inicio de la orden, sin repetirla si la suscripción llegó antes. */
@@ -39,10 +39,10 @@ export interface EvidenceDraft {
   photo: PickedPhoto | null;
 }
 
-export const newEvidenceDraft = (): EvidenceDraft => ({
+export const newEvidenceDraft = (recovered?: RecoveredPhoto): EvidenceDraft => ({
   idempotencyKey: randomUUID(),
-  text: '',
-  photo: null,
+  text: recovered?.text ?? '',
+  photo: recovered?.photo ?? null,
 });
 
 export function useAddEvidence(orderId: string) {

@@ -7,6 +7,7 @@ import type { PhotoService } from '../services/photos';
 
 export const fakePhotos: PhotoService = {
   pick: async () => ({ uri: 'file:///foto.heic', capturedAt: '2027-01-10T10:00:00.000Z' }),
+  recover: async () => null,
   prepare: async () => ({
     uri: 'file:///foto.jpg',
     blob: { size: 2048 } as Blob,
