@@ -203,7 +203,7 @@ subscription {
 ```bash
 cd dashboard && npm test    # 19 pruebas de caché, sesión, periodo, mapa y pantalla
 cd mobile && npm test       # 20 pruebas de los flujos críticos
-cd server && npm test       # 51 pruebas con HTTP, WebSocket y PostgreSQL reales; usa la base fieldops_test
+cd server && npm test       # 56 pruebas con HTTP, WebSocket, PostgreSQL y S3 reales; usa la base fieldops_test
 ```
 
 La prueba de punta a punta necesita la API y el panel en marcha, y Google Chrome:
