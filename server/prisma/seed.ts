@@ -109,7 +109,8 @@ async function main() {
       await addUser({ email: "tecnico2@demo.fieldops.dev", fullName: "Sofía Luna", role: "TECHNICIAN", phone: "+52 55 5555 0102" }),
       await addUser({ email: "tecnico3@demo.fieldops.dev", fullName: "Mateo Ortiz", role: "TECHNICIAN", phone: "+52 55 5555 0103" }),
     ];
-    await addUser({ email: "cliente@demo.fieldops.dev", fullName: "Laura Peña", role: "CLIENT", customerId: customers[0]!.id });
+    // La Hacienda tiene órdenes en varios estatus y evidencia compartida: hay qué ver al entrar como cliente.
+    await addUser({ email: "cliente@demo.fieldops.dev", fullName: "Marta Solís", role: "CLIENT", customerId: customers[2]!.id });
     await addUser({ email: "cliente2@demo.fieldops.dev", fullName: "Iván Robles", role: "CLIENT", customerId: customers[1]!.id });
 
     const orders: Prisma.ServiceOrderCreateManyInput[] = [];
