@@ -1,0 +1,232 @@
+// FieldOps: modelo de datos (Prisma + PostgreSQL). Contrato de partida para server.
+// Regla: toda consulta de negocio filtra por organizationId, tomado del token.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  TECHNICIAN
+  CLIENT
+}
+
+enum OrderStatus {
+  NEW
+  ASSIGNED
+  EN_ROUTE
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+// El orden importa: PostgreSQL ordena los enums por posición, y PRIORITY_DESC depende de eso.
+enum OrderPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum EvidenceKind {
+  PHOTO
+  NOTE
+}
+
+enum OrderEventType {
+  CREATED
+  UPDATED
+  ASSIGNED
+  UNASSIGNED
+  STATUS_CHANGED
+  EVIDENCE_ADDED
+  EVIDENCE_VISIBILITY_CHANGED
+}
+
+model Organization {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  timezone        String
+  /// Se incrementa en la misma transacción que crea la orden. De aquí sale el folio OS-000123.
+  lastOrderNumber Int      @default(0)
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  users     User[]
+  customers Customer[]
+  orders    ServiceOrder[]
+}
+
+model User {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  /// Obligatorio si role es CLIENT, null en los demás. Lo valida el servicio.
+  customerId     String?  @db.Uuid
+  role           Role
+  fullName       String
+  /// En minúsculas y sin espacios. Único en todo FieldOps, porque login no pide empresa.
+  email          String   @unique
+  phone          String?
+  passwordHash   String
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+  customer       Customer?           @relation(fields: [customerId], references: [id])
+  refreshTokens  RefreshToken[]
+  assignedOrders ServiceOrder[]      @relation("AssignedTechnician")
+  createdOrders  ServiceOrder[]      @relation("OrderCreator")
+  evidence       Evidence[]
+  events         ServiceOrderEvent[]
+  photoUploads   PhotoUpload[]
+
+  @@index([organizationId, role, isActive])
+  @@index([organizationId, fullName, id])
+  @@index([customerId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  /// Todos los tokens que nacen de un mismo login comparten familia.
+  familyId  String    @db.Uuid
+  /// SHA-256 del token. El token en claro nunca se guarda.
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+}
+
+model Customer {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @db.Uuid
+  name           String
+  contactName    String?
+  email          String?
+  phone          String?
+  defaultAddress String?
+  defaultLat     Float?
+  defaultLng     Float?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  organization Organization   @relation(fields: [organizationId], references: [id])
+  users        User[]
+  orders       ServiceOrder[]
+
+  @@index([organizationId, name, id])
+}
+
+model ServiceOrder {
+  id             String        @id @default(uuid()) @db.Uuid
+  organizationId String        @db.Uuid
+  number         Int
+  customerId     String        @db.Uuid
+  technicianId   String?       @db.Uuid
+  createdById    String        @db.Uuid
+  idempotencyKey String        @db.Uuid
+  title          String
+  description    String?
+  status         OrderStatus   @default(NEW)
+  priority       OrderPriority @default(MEDIUM)
+  address        String
+  latitude       Float?
+  longitude      Float?
+  scheduledAt    DateTime?     @db.Timestamptz(3)
+  /// Primera vez que entra a IN_PROGRESS. No cambia al pausar ni al reabrir.
+  startedAt      DateTime?     @db.Timestamptz(3)
+  /// Se borra al reabrir.
+  completedAt    DateTime?     @db.Timestamptz(3)
+  version        Int           @default(1)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+
+  organization Organization        @relation(fields: [organizationId], references: [id])
+  customer     Customer            @relation(fields: [customerId], references: [id])
+  technician   User?               @relation("AssignedTechnician", fields: [technicianId], references: [id])
+  createdBy    User                @relation("OrderCreator", fields: [createdById], references: [id])
+  evidence     Evidence[]
+  events       ServiceOrderEvent[]
+  photoUploads PhotoUpload[]
+
+  @@unique([organizationId, number])
+  @@unique([createdById, idempotencyKey])
+  @@index([organizationId, createdAt(sort: Desc), id])
+  @@index([organizationId, status, scheduledAt])
+  @@index([technicianId, status, scheduledAt])
+  @@index([customerId, createdAt(sort: Desc)])
+}
+
+/// Permiso de subida emitido por requestPhotoUpload. Se consume una sola vez.
+model PhotoUpload {
+  id          String    @id @default(uuid()) @db.Uuid
+  orderId     String    @db.Uuid
+  createdById String    @db.Uuid
+  /// org/{organizationId}/orders/{orderId}/{id}.jpg
+  storageKey  String    @unique
+  contentType String
+  byteSize    Int
+  expiresAt   DateTime  @db.Timestamptz(3)
+  consumedAt  DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  order     ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdBy User         @relation(fields: [createdById], references: [id])
+  evidence  Evidence?
+
+  @@index([orderId])
+}
+
+model Evidence {
+  id              String       @id @default(uuid()) @db.Uuid
+  orderId         String       @db.Uuid
+  createdById     String       @db.Uuid
+  idempotencyKey  String       @db.Uuid
+  kind            EvidenceKind
+  note            String?
+  /// Solo en PHOTO. La clave del archivo está en PhotoUpload.
+  photoUploadId   String?      @unique @db.Uuid
+  visibleToClient Boolean      @default(false)
+  capturedAt      DateTime     @db.Timestamptz(3)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+
+  order       ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdBy   User         @relation(fields: [createdById], references: [id])
+  photoUpload PhotoUpload? @relation(fields: [photoUploadId], references: [id])
+
+  @@unique([createdById, idempotencyKey])
+  @@index([orderId, createdAt(sort: Desc)])
+}
+
+/// Historial. Solo se inserta, nunca se edita ni se borra.
+model ServiceOrderEvent {
+  id         String         @id @default(uuid()) @db.Uuid
+  orderId    String         @db.Uuid
+  actorId    String         @db.Uuid
+  type       OrderEventType
+  fromStatus OrderStatus?
+  toStatus   OrderStatus?
+  note       String?
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+
+  order ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actor User         @relation(fields: [actorId], references: [id])
+
+  @@index([orderId, createdAt(sort: Desc)])
+}
