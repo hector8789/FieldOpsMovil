@@ -1,0 +1,234 @@
+import { graphql } from './generated';
+
+export const ORDER_FIELDS = graphql(`
+  fragment OrderFields on ServiceOrder {
+    id
+    code
+    title
+    status
+    priority
+    version
+    scheduledAt
+    updatedAt
+    availableTransitions
+    customer {
+      id
+      name
+    }
+    assignedTechnician {
+      id
+      fullName
+    }
+    location {
+      address
+    }
+  }
+`);
+
+export const AUTH_FIELDS = graphql(`
+  fragment AuthFields on AuthPayload {
+    accessToken
+    accessTokenExpiresAt
+    refreshToken
+    user {
+      ...ViewerFields
+    }
+  }
+`);
+
+export const VIEWER_FIELDS = graphql(`
+  fragment ViewerFields on User {
+    id
+    fullName
+    role
+    organization {
+      id
+      name
+      timezone
+    }
+  }
+`);
+
+export const LOGIN = graphql(`
+  mutation Login($input: LoginInput!) {
+    login(input: $input) {
+      ...AuthFields
+    }
+  }
+`);
+
+export const REFRESH_SESSION = graphql(`
+  mutation RefreshSession($refreshToken: String!) {
+    refreshSession(refreshToken: $refreshToken) {
+      ...AuthFields
+    }
+  }
+`);
+
+export const LOGOUT = graphql(`
+  mutation Logout($refreshToken: String!) {
+    logout(refreshToken: $refreshToken)
+  }
+`);
+
+export const ME = graphql(`
+  query Me {
+    me {
+      ...ViewerFields
+    }
+  }
+`);
+
+export const ORDERS = graphql(`
+  query Orders($first: Int!, $after: String, $filter: ServiceOrderFilter, $sort: OrderSort!) {
+    serviceOrders(first: $first, after: $after, filter: $filter, sort: $sort) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          ...OrderFields
+        }
+      }
+    }
+  }
+`);
+
+export const ORDER_DETAIL = graphql(`
+  query OrderDetail($id: ID!) {
+    serviceOrder(id: $id) {
+      ...OrderFields
+      description
+      createdAt
+      startedAt
+      completedAt
+      evidence {
+        id
+        kind
+        note
+        photoUrl
+        capturedAt
+        createdBy {
+          id
+          fullName
+        }
+      }
+      events {
+        ...EventFields
+      }
+    }
+  }
+`);
+
+export const EVENT_FIELDS = graphql(`
+  fragment EventFields on ServiceOrderEvent {
+    id
+    type
+    fromStatus
+    toStatus
+    note
+    createdAt
+    actor {
+      id
+      fullName
+    }
+  }
+`);
+
+export const METRICS = graphql(`
+  query Metrics($from: DateTime!, $to: DateTime!) {
+    dashboardMetrics(from: $from, to: $to) {
+      activeCount
+      unassignedCount
+      overdueCount
+      urgentActiveCount
+      completedInPeriod
+      averageResolutionMinutes
+      countsByStatus {
+        status
+        count
+      }
+    }
+  }
+`);
+
+export const TECHNICIANS = graphql(`
+  query Technicians {
+    users(first: 100, filter: { role: TECHNICIAN, isActive: true }) {
+      edges {
+        node {
+          id
+          fullName
+        }
+      }
+    }
+  }
+`);
+
+export const CUSTOMERS = graphql(`
+  query Customers {
+    customers(first: 100, isActive: true) {
+      edges {
+        node {
+          id
+          name
+          defaultLocation {
+            address
+            latitude
+            longitude
+          }
+        }
+      }
+    }
+  }
+`);
+
+export const CHANGE_STATUS = graphql(`
+  mutation ChangeStatus($input: ChangeOrderStatusInput!) {
+    changeOrderStatus(input: $input) {
+      ...OrderFields
+    }
+  }
+`);
+
+export const ASSIGN_TECHNICIAN = graphql(`
+  mutation AssignTechnician($input: AssignTechnicianInput!) {
+    assignTechnician(input: $input) {
+      ...OrderFields
+    }
+  }
+`);
+
+export const CHANGE_PRIORITY = graphql(`
+  mutation ChangePriority($input: UpdateServiceOrderInput!) {
+    updateServiceOrder(input: $input) {
+      ...OrderFields
+    }
+  }
+`);
+
+export const CREATE_ORDER = graphql(`
+  mutation CreateOrder($input: CreateServiceOrderInput!) {
+    createServiceOrder(input: $input) {
+      ...OrderFields
+    }
+  }
+`);
+
+export const ORDER_CHANGED = graphql(`
+  subscription OrderChanged {
+    serviceOrderChanged {
+      orderId
+      type
+      order {
+        ...OrderFields
+      }
+      event {
+        ...EventFields
+      }
+    }
+  }
+`);
