@@ -21,6 +21,12 @@ const metrics = (activeCount: number) => ({
   },
 });
 
+const detail = (changes: Parameters<typeof makeOrder>[0] = {}, evidence: object[] = []) => ({
+  data: { serviceOrder: {
+    ...makeOrder(changes), description: null, createdAt: '2027-01-10T10:00:00.000Z', startedAt: null, completedAt: null, evidence, events: [],
+  } },
+});
+
 type Handler = (variables: Record<string, unknown>) => { data?: Record<string, unknown>; errors?: GraphQLError[] };
 
 /** Monta la pantalla con un servidor falso y una suscripción que el test controla. */
@@ -39,9 +45,7 @@ const setup = (overrides: Record<string, Handler> = {}) => {
     MapOrders: () => list(makeOrder()),
     Metrics: () => ({ data: metrics(1) }),
     Technicians: () => ({ data: { users: { __typename: 'UserConnection', edges: [] } } }),
-    OrderDetail: () => ({ data: { serviceOrder: {
-      ...makeOrder(), description: null, createdAt: '2027-01-10T10:00:00.000Z', startedAt: null, completedAt: null, evidence: [], events: [],
-    } } }),
+    OrderDetail: () => detail(),
     ...overrides,
   };
   const http = new ApolloLink((operation) => new Observable((observer) => {
@@ -137,5 +141,85 @@ describe('DashboardScreen', () => {
     expect(within(await row()).getByText('En camino')).toBeInTheDocument();
     expect(await screen.findByRole('alert')).toHaveTextContent('no puede pasar a ese estatus');
     expect(within(await row()).getByText('Asignada')).toBeInTheDocument();
+  });
+
+  it('comparte una evidencia con el cliente y lo revierte si el servidor falla', async () => {
+    let attempts = 0;
+    const evidence = {
+      __typename: 'Evidence', id: 'ev-1', kind: 'NOTE', note: 'Bomba revisada', photoUrl: null, visibleToClient: false,
+      capturedAt: '2027-01-10T10:00:00.000Z', createdBy: { __typename: 'User', id: 'u-1', fullName: 'Diego Ramírez' },
+    };
+    const { requests } = setup({
+      OrderDetail: () => detail({}, [{ ...evidence, visibleToClient: attempts > 1 }]),
+      ShareEvidence: ({ visibleToClient }) => {
+        attempts += 1;
+        return attempts === 1
+          ? { errors: [new GraphQLError('no', { extensions: { code: 'NOT_FOUND' } })] }
+          : { data: { setEvidenceVisibility: { __typename: 'Evidence', id: 'ev-1', visibleToClient } } };
+      },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Fuga en cocina' }));
+    const box = await screen.findByRole('checkbox', { name: 'Visible para el cliente' });
+    expect(box).not.toBeChecked();
+
+    fireEvent.click(box);
+    // El servidor lo va a rechazar: solo puede marcarse por la capa optimista.
+    await waitFor(() => expect(box).toBeChecked());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(box).not.toBeChecked();
+
+    await userEvent.click(box);
+    await waitFor(() => expect(box).toBeEnabled());
+    expect(box).toBeChecked();
+    expect(requests.findLast((r) => r.name === 'ShareEvidence')?.variables).toEqual({ evidenceId: 'ev-1', visibleToClient: true });
+  });
+
+  it('ubica en el mapa una orden sin coordenadas sin cambiar su dirección', async () => {
+    const placed = makeOrder({ location: makeLocation(23.6, -102.5), version: 4 });
+    let saved = false;
+    const { requests } = setup({
+      OrderDetail: () => detail(saved ? placed : { location: makeLocation(null, null) }),
+      ChangeLocation: () => { saved = true; return { data: { updateServiceOrder: placed } }; },
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Fuga en cocina' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Ubicar en el mapa' }));
+    expect(screen.getByRole('button', { name: 'Guardar ubicación' })).toBeDisabled();
+    await userEvent.click(await screen.findByRole('button', { name: 'Poner el pin en el centro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar ubicación' }));
+
+    expect(await screen.findByRole('button', { name: 'Mover el pin' })).toBeInTheDocument();
+    expect(requests.find((r) => r.name === 'ChangeLocation')?.variables.input).toEqual({
+      orderId: 'o-1', expectedVersion: 3, location: { address: 'Reforma 325', latitude: 23.6, longitude: -102.5 },
+    });
+  });
+
+  it('crea una orden en otra dirección con las coordenadas del pin y no las del cliente', async () => {
+    const { requests } = setup({
+      Customers: () => ({ data: { customers: { __typename: 'CustomerConnection', edges: [{ __typename: 'CustomerEdge', node: {
+        __typename: 'Customer', id: 'c-1', name: 'Hotel Mirador', defaultLocation: makeLocation(19.4, -99.1),
+      } }] } } }),
+      CreateOrder: () => ({ errors: [new GraphQLError('no', { extensions: { code: 'CONFLICT' } })] }),
+    });
+    const location = () => (requests.findLast((r) => r.name === 'CreateOrder')?.variables.input as { location: object }).location;
+    const submit = async (times: number) => {
+      await userEvent.click(screen.getByRole('button', { name: 'Crear orden' }));
+      await waitFor(() => expect(requests.filter((r) => r.name === 'CreateOrder')).toHaveLength(times));
+      await screen.findByRole('button', { name: 'Crear orden' });
+    };
+    await userEvent.click(await screen.findByRole('button', { name: 'Nueva orden' }));
+    await screen.findByRole('option', { name: 'Hotel Mirador' });
+    await userEvent.selectOptions(screen.getByLabelText('Cliente'), 'c-1');
+    await userEvent.type(screen.getByLabelText('Título'), 'Fuga');
+    await submit(1);
+    expect(location()).toEqual({ address: 'Reforma 325', latitude: 19.4, longitude: -99.1 });
+
+    await userEvent.clear(screen.getByLabelText('Dirección'));
+    await userEvent.type(screen.getByLabelText('Dirección'), 'Calle Nueva 12');
+    await submit(2);
+    expect(location()).toEqual({ address: 'Calle Nueva 12' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Poner el pin en el centro' }));
+    await submit(3);
+    expect(location()).toMatchObject({ address: 'Calle Nueva 12', latitude: expect.any(Number), longitude: expect.any(Number) });
   });
 });

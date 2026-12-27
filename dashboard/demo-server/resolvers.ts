@@ -3,7 +3,7 @@ import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import { PubSub, withFilter } from 'graphql-subscriptions';
 import {
   customers, makeEvent, orders, users,
-  type Order, type OrderEvent, type Priority, type Status, type User,
+  type Location, type Order, type OrderEvent, type Priority, type Status, type User,
 } from './data.js';
 
 export interface Context { user: User | null }
@@ -213,7 +213,7 @@ export const resolvers = {
     },
     updateServiceOrder: (
       _: unknown,
-      { input }: { input: { orderId: string; expectedVersion: number; priority?: Priority | null } },
+      { input }: { input: { orderId: string; expectedVersion: number; priority?: Priority | null; location?: Location | null } },
       ctx: Context,
     ) => {
       const user = requireAdmin(ctx);
@@ -221,7 +221,19 @@ export const resolvers = {
       checkVersion(order, input.expectedVersion);
       if (!isActive(order)) fail('INVALID_TRANSITION', 'La orden ya está cerrada.');
       if (input.priority) order.priority = input.priority;
+      if (input.location) order.location = { ...input.location };
       return commit(order, makeEvent(order, 'UPDATED', user, null, null, null));
+    },
+    setEvidenceVisibility: (
+      _: unknown,
+      { evidenceId, visibleToClient }: { evidenceId: string; visibleToClient: boolean },
+      ctx: Context,
+    ) => {
+      requireAdmin(ctx);
+      const evidence = orders.flatMap((o) => o.evidence).find((e) => e.id === evidenceId)
+        ?? fail('NOT_FOUND', 'No existe esa evidencia.');
+      evidence.visibleToClient = visibleToClient;
+      return evidence;
     },
     createServiceOrder: (
       _: unknown,

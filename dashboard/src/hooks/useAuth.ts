@@ -29,7 +29,7 @@ export const useAuth = (): Auth => {
       if (!data) return;
       if (data.login.user.role !== 'ADMIN') {
         await client.mutate({ mutation: LOGOUT, variables: { refreshToken: data.login.refreshToken } }).catch(() => undefined);
-        setLoginError('Este panel es solo para administradores. Los técnicos usan la app móvil.');
+        setLoginError('Este panel es solo para administradores. Los técnicos y los clientes usan la app móvil.');
         return;
       }
       client.writeQuery({ query: ME, data: { me: data.login.user } });
