@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import type { EvidenceItemFragment } from '../graphql/generated';
 import { newEvidenceDraft, useAddEvidence } from '../hooks/useAddEvidence';
-import { PhotoPermissionError, type PhotoSource } from '../services/photos';
+import { PhotoPermissionError, type PhotoSource, type RecoveredPhoto } from '../services/photos';
 import { useServices } from '../services/ServicesContext';
 import { colors, radius, spacing, typography } from '../theme';
 import { getErrorMessage } from '../utils/errors';
@@ -15,12 +15,13 @@ import { TextField } from './TextField';
 interface EvidenceSectionProps {
   orderId: string;
   evidence: readonly EvidenceItemFragment[];
+  recovered?: RecoveredPhoto;
 }
 
-export function EvidenceSection({ orderId, evidence }: EvidenceSectionProps) {
+export function EvidenceSection({ orderId, evidence, recovered }: EvidenceSectionProps) {
   return (
     <View style={styles.section}>
-      <EvidenceComposer orderId={orderId} />
+      <EvidenceComposer orderId={orderId} recovered={recovered} />
       {evidence.length === 0 ? (
         <Text style={styles.muted}>Todavía no hay evidencias en esta orden.</Text>
       ) : (
@@ -30,16 +31,16 @@ export function EvidenceSection({ orderId, evidence }: EvidenceSectionProps) {
   );
 }
 
-function EvidenceComposer({ orderId }: { orderId: string }) {
+function EvidenceComposer({ orderId, recovered }: Pick<EvidenceSectionProps, 'orderId' | 'recovered'>) {
   const { photos } = useServices();
   const { send, sending } = useAddEvidence(orderId);
-  const [draft, setDraft] = useState(newEvidenceDraft);
+  const [draft, setDraft] = useState(() => newEvidenceDraft(recovered));
   const [error, setError] = useState<string | null>(null);
 
   const pickPhoto = async (source: PhotoSource) => {
     setError(null);
     try {
-      const photo = await photos.pick(source);
+      const photo = await photos.pick(source, { orderId, text: draft.text });
       if (photo) setDraft((current) => ({ ...current, photo }));
     } catch (cause) {
       setError(

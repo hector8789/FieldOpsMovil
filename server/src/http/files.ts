@@ -1,6 +1,7 @@
 import express, { Router } from "express";
+import { matchesPhotoType } from "../domain/photoType.js";
 import { isUuid, PHOTO_MAX_BYTES, PHOTO_TYPES } from "../domain/validation.js";
-import type { LocalPhotoStorage } from "../infra/photoStorage.js";
+import type { LocalPhotoStorage } from "../infra/localPhotoStorage.js";
 import type { Db } from "../infra/prisma.js";
 
 /** Subida y lectura de fotos con URL firmada. La firma es el permiso: no se pide token. */
@@ -37,7 +38,7 @@ export function filesRouter(db: Db, storage: LocalPhotoStorage): Router {
       const body: unknown = req.body;
       if (upload.consumedAt) {
         res.status(409).json({ error: "Esa foto ya se registró." });
-      } else if (!Buffer.isBuffer(body) || !req.is(upload.contentType) || !matchesType(body, upload.contentType)) {
+      } else if (!Buffer.isBuffer(body) || !req.is(upload.contentType) || !matchesPhotoType(body, upload.contentType)) {
         res.status(415).json({ error: `El archivo debe ser ${upload.contentType}.` });
       } else if (body.length !== upload.byteSize) {
         res.status(400).json({ error: `Se esperaban ${upload.byteSize} bytes y llegaron ${body.length}.` });
@@ -65,18 +66,4 @@ export function filesRouter(db: Db, storage: LocalPhotoStorage): Router {
   });
 
   return router;
-}
-
-/** Los primeros bytes deben corresponder al tipo declarado. */
-function matchesType(data: Buffer, type: string): boolean {
-  switch (type) {
-    case "image/jpeg":
-      return data.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
-    case "image/png":
-      return data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-    case "image/webp":
-      return data.toString("latin1", 0, 4) === "RIFF" && data.toString("latin1", 8, 12) === "WEBP";
-    default:
-      return false;
-  }
 }

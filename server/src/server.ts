@@ -14,9 +14,10 @@ import { depthLimit } from "./graphql/depthLimit.js";
 import { formatError } from "./graphql/formatError.js";
 import { buildSchema } from "./graphql/schema.js";
 import { filesRouter } from "./http/files.js";
-import { LocalPhotoStorage } from "./infra/photoStorage.js";
+import { LocalPhotoStorage } from "./infra/localPhotoStorage.js";
 import { createPrisma } from "./infra/prisma.js";
 import type { RateLimiter } from "./infra/rateLimiter.js";
+import { S3PhotoStorage } from "./infra/s3PhotoStorage.js";
 import { createServices } from "./services/index.js";
 
 /** 4403 y no 4401: graphql-ws reintenta con 4403, y así la app reconecta con un token nuevo. */
@@ -30,7 +31,9 @@ const wsToken = (params: Readonly<Record<string, unknown>> | undefined) =>
 export async function startServer(env: Env, overrides: { limiter?: RateLimiter } = {}) {
   const db = createPrisma(env.DATABASE_URL);
   await db.$queryRaw`SELECT 1`;
-  const storage = new LocalPhotoStorage(env.STORAGE_LOCAL_DIR, env.PUBLIC_URL, env.UPLOAD_SIGNING_SECRET);
+  const storage = env.s3
+    ? await S3PhotoStorage.connect(env.s3)
+    : new LocalPhotoStorage(env.STORAGE_LOCAL_DIR, env.PUBLIC_URL, env.UPLOAD_SIGNING_SECRET);
   const services = createServices(env, db, storage, overrides.limiter);
   const schema = buildSchema();
 
@@ -98,7 +101,8 @@ export async function startServer(env: Env, overrides: { limiter?: RateLimiter }
     await db.$queryRaw`SELECT 1`;
     res.json({ status: "ok" });
   });
-  app.use("/files", filesRouter(db, storage));
+  // Con S3 la app sube y lee directo del bucket: el servidor no recibe archivos.
+  if (storage instanceof LocalPhotoStorage) app.use("/files", filesRouter(db, storage));
   app.use(
     "/graphql",
     express.json({ limit: "256kb" }),

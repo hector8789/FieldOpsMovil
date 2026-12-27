@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import { App } from '../App';
-import { openOrder, openOrders, setup } from './helpers';
+import { fakePhotos, openOrder, openOrders, setup } from './helpers';
 
 const button = (name: string) => screen.findByRole('button', { name });
 
@@ -166,6 +166,26 @@ describe('evidencia', () => {
       note: 'Bomba 2',
       photoUrl: 'file:///foto.jpg',
     });
+  });
+});
+
+describe('foto recuperada', () => {
+  it('vuelve a la orden con la foto y el texto si Android cerró la app en la cámara', async () => {
+    const { user } = await openOrders({
+      photos: {
+        ...fakePhotos,
+        recover: async () => ({
+          orderId: 'order-1',
+          text: 'Fuga sellada',
+          photo: { uri: 'file:///camara.jpg', capturedAt: '2027-01-10T10:00:00.000Z' },
+        }),
+      },
+    });
+    expect(await screen.findByLabelText('Foto por enviar')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Pie de foto (opcional)')).toHaveDisplayValue('Fuga sellada');
+
+    await user.press(await button('Enviar evidencia'));
+    expect(await screen.findByLabelText('Fuga sellada')).toBeOnTheScreen();
   });
 });
 

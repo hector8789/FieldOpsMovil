@@ -32,6 +32,21 @@ Contraseña de todas: `FieldOps-Demo-2027`. El seed no se ejecuta con `NODE_ENV=
 
 Para probar desde un teléfono, pon en `PUBLIC_URL` la IP de tu computadora: con ella se forman las URLs de las fotos.
 
+## Fotos en S3
+
+Por defecto las fotos se guardan en disco. Al publicar conviene un bucket, porque muchos servicios de hosting borran el disco en cada despliegue. Con `STORAGE_DRIVER=s3` la app sube y lee directo del bucket con URLs prefirmadas, sin cambios en la app ni en el contrato. Funciona con AWS S3 y con servicios compatibles; las variables están en `.env.example`.
+
+El bucket necesita:
+
+1. **Acceso público desactivado.** Las URLs firmadas duran 15 minutos.
+2. **Una clave limitada a ese bucket**, con permiso para listar, leer, escribir y borrar objetos. Sin el de listar, una foto que aún no llega se confunde con un error de permisos.
+3. **Una regla de ciclo de vida que borre el prefijo `pending/` a los 2 días.** Ahí llegan las subidas. Al registrar la foto, el servidor la copia a `org/…` y valida la copia. No uses menos de 2 días: la app puede registrar una foto hasta 24 horas después de que venza su URL.
+4. **CORS solo si usas la app en el navegador:** método `PUT`, cabecera `Content-Type` y el origen de la app. El teléfono y el panel no lo necesitan.
+
+Cambiar de `local` a `s3` no mueve las fotos que ya estaban en disco.
+
+Para probarlo en tu computadora, `docker compose up -d --wait` ya levanta un S3 con el bucket `fieldops`: basta con `STORAGE_DRIVER=s3`.
+
 ## Pruebas
 
 ```bash
@@ -39,7 +54,7 @@ npm test            # usa la base fieldops_test
 npm run typecheck
 ```
 
-Las pruebas levantan el servidor real y pasan por HTTP, WebSocket y PostgreSQL. Cada una crea su propia empresa, así que corren en paralelo y no borran datos. Con otra base, define `TEST_DATABASE_URL`.
+Las pruebas levantan el servidor real y pasan por HTTP, WebSocket y PostgreSQL. Cada una crea su propia empresa, así que corren en paralelo y no borran datos. Con otra base, define `TEST_DATABASE_URL`. Las de `tests/s3.test.ts` usan el S3 de Docker; con otro, define `TEST_S3_ENDPOINT` y las demás `TEST_S3_*`.
 
 ## Estructura
 
@@ -50,7 +65,7 @@ src/
   resolvers/   traducen GraphQL a servicios y declaran el rol de cada operación
   graphql/     contexto, control de acceso, DataLoader, formato de errores, límite de profundidad
   infra/       Prisma, almacenamiento de fotos, PubSub, límite de intentos
-  http/        subida y lectura de fotos con URL firmada
+  http/        subida y lectura de fotos con URL firmada (solo en disco)
 prisma/        modelo, migraciones y seed
 tests/
 ```
@@ -69,6 +84,5 @@ El contrato vive en `../docs/schema.graphql`. El servidor lo lee de ahí y `npm 
 ## Límites conocidos
 
 - El PubSub y el límite de intentos viven en memoria: sirven para un proceso. Con varios hace falta Redis.
-- Las fotos se guardan en disco (`STORAGE_LOCAL_DIR`). `PhotoStorage` es la interfaz para llevarlas a S3 o R2.
-- Las subidas que nunca se registran como evidencia no se borran solas.
+- En disco, las subidas que nunca se registran como evidencia no se borran solas. En S3 las borra la regla de `pending/`.
 - `npm audit` marca cuatro avisos altos en dependencias de la CLI de Prisma 7 (`effect` y `mysql2`), que el servidor no usa al atender peticiones.

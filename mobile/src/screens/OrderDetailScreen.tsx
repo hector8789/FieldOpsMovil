@@ -1,6 +1,14 @@
 import { useQuery } from '@apollo/client/react';
-import type { ReactNode } from 'react';
-import { Linking, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, type ReactNode } from 'react';
+import {
+  Linking,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Banner } from '../components/Banner';
@@ -33,7 +41,9 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export function OrderDetailScreen({ route }: ScreenProps<'OrderDetail'>) {
   const insets = useSafeAreaInsets();
-  const { orderId } = route.params;
+  const { orderId, recovered } = route.params;
+  const scrollView = useRef<ScrollViewInstance>(null);
+  const scrolledToEvidence = useRef(false);
   const { data, error, loading, refetch } = useQuery(OrderDetailDocument, {
     variables: { id: orderId },
   });
@@ -59,6 +69,7 @@ export function OrderDetailScreen({ route }: ScreenProps<'OrderDetail'>) {
 
   return (
     <ScrollView
+      ref={scrollView}
       style={styles.screen}
       contentContainerStyle={{ paddingBottom: spacing.xxl + insets.bottom }}
       keyboardShouldPersistTaps="handled"
@@ -120,9 +131,19 @@ export function OrderDetailScreen({ route }: ScreenProps<'OrderDetail'>) {
         </Section>
       ) : null}
 
-      <Section title="Evidencia">
-        <EvidenceSection orderId={order.id} evidence={order.evidence} />
-      </Section>
+      <View
+        onLayout={({ nativeEvent }) => {
+          // Tras recuperar una foto, la persona vuelve al punto donde la estaba enviando.
+          if (recovered && !scrolledToEvidence.current) {
+            scrolledToEvidence.current = true;
+            scrollView.current?.scrollTo({ y: nativeEvent.layout.y, animated: false });
+          }
+        }}
+      >
+        <Section title="Evidencia">
+          <EvidenceSection orderId={order.id} evidence={order.evidence} recovered={recovered} />
+        </Section>
+      </View>
 
       <Section title="Historial">
         {order.events.map((event) => (

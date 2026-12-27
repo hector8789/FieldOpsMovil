@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { MockBanner } from './components/MockBanner';
@@ -14,7 +14,8 @@ export function App({ services }: { services: AppServices }) {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <ServicesProvider services={services}>
-        <View style={styles.root}>
+        {/* Android dibuja de borde a borde y no encoge la ventana: sin esto el teclado tapa los campos. */}
+        <KeyboardAvoidingView behavior="padding" style={styles.root}>
           <NoticeProvider>
             <RootNavigator />
           </NoticeProvider>
@@ -23,7 +24,7 @@ export function App({ services }: { services: AppServices }) {
               <MockBanner mock={services.mock} />
             </SafeAreaView>
           ) : null}
-        </View>
+        </KeyboardAvoidingView>
       </ServicesProvider>
     </SafeAreaProvider>
   );

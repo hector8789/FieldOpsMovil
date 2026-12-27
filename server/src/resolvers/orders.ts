@@ -54,7 +54,8 @@ export const ServiceOrder: ServiceOrderResolvers = {
 };
 
 export const Evidence: EvidenceResolvers = {
-  photoUrl: (evidence, _args, { services }) => services.evidence.photoUrl(evidence),
+  photoUrl: async ({ photoUploadId }, _args, { services, loaders }) =>
+    photoUploadId ? services.evidence.photoUrl(await loaders.photoUpload.load(photoUploadId)) : null,
   createdBy: ({ createdById }, _args, { loaders }) => loaders.user.load(createdById),
 };
 

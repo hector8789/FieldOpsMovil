@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '../components/Button';
@@ -40,51 +40,46 @@ export function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.screen}
-      >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.header}>
-            <Text style={styles.brand}>FieldOps</Text>
-            <Text style={styles.subtitle}>Entra para ver tus órdenes de servicio.</Text>
-          </View>
-          <TextField
-            label="Correo"
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-          />
-          <TextField
-            label="Contraseña"
-            value={password}
-            onChangeText={setPassword}
-            autoComplete="current-password"
-            secureTextEntry
-            onSubmitEditing={() => void submit({ email, password })}
-          />
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          ) : null}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.header}>
+          <Text style={styles.brand}>FieldOps</Text>
+          <Text style={styles.subtitle}>Entra para ver tus órdenes de servicio.</Text>
+        </View>
+        <TextField
+          label="Correo"
+          value={email}
+          onChangeText={setEmail}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+        />
+        <TextField
+          label="Contraseña"
+          value={password}
+          onChangeText={setPassword}
+          autoComplete="current-password"
+          secureTextEntry
+          onSubmitEditing={() => void submit({ email, password })}
+        />
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        ) : null}
+        <Button
+          label="Iniciar sesión"
+          loading={submitting}
+          onPress={() => void submit({ email, password })}
+        />
+        {mock ? (
           <Button
-            label="Iniciar sesión"
-            loading={submitting}
-            onPress={() => void submit({ email, password })}
+            label="Entrar con la cuenta de demostración"
+            variant="secondary"
+            disabled={submitting}
+            onPress={() => void submit(mock.demoCredentials)}
           />
-          {mock ? (
-            <Button
-              label="Entrar con la cuenta de demostración"
-              variant="secondary"
-              disabled={submitting}
-              onPress={() => void submit(mock.demoCredentials)}
-            />
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        ) : null}
+      </ScrollView>
     </SafeAreaView>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import { TextField } from '../components/TextField';
 import type { OrderPriority, OrderStatus } from '../graphql/generated';
 import { useAssignedOrders } from '../hooks/useAssignedOrders';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import { useServices } from '../services/ServicesContext';
 import type { ScreenProps } from '../navigation/types';
 import { colors, spacing, typography } from '../theme';
 import { getErrorMessage } from '../utils/errors';
@@ -30,6 +31,7 @@ const SEARCH_DELAY_MS = 350;
 
 export function OrdersScreen({ navigation }: ScreenProps<'Orders'>) {
   const insets = useSafeAreaInsets();
+  const { photos } = useServices();
   const [search, setSearch] = useState('');
   const [statuses, setStatuses] = useState<OrderStatus[]>(DEFAULT_STATUSES);
   const [priorities, setPriorities] = useState<OrderPriority[]>([]);
@@ -45,6 +47,15 @@ export function OrdersScreen({ navigation }: ScreenProps<'Orders'>) {
     (orderId: string) => navigation.navigate('OrderDetail', { orderId }),
     [navigation],
   );
+
+  useEffect(() => {
+    photos
+      .recover()
+      .then((recovered) => {
+        if (recovered) navigation.navigate('OrderDetail', { orderId: recovered.orderId, recovered });
+      })
+      .catch(() => undefined);
+  }, [photos, navigation]);
 
   const showAll = () => {
     setSearch('');
