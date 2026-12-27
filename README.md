@@ -60,6 +60,9 @@ flowchart LR
   D -- "HTTP y WebSocket" --> S
   D -. "opcional, sin base de datos" .-> X
   S --> P
+  F[("Fotos<br/>disco local o S3")]
+  S -- "firma URLs y valida" --> F
+  M -- "sube con URL firmada" --> F
 ```
 
 ### Flujo de un cambio de estatus

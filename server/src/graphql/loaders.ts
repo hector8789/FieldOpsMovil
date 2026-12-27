@@ -17,6 +17,7 @@ export function createLoaders(db: Db, viewer: Viewer | null) {
     organization: byId((ids) => db.organization.findMany({ where: { id: { in: ids } } })),
     user: byId((ids) => db.user.findMany({ where: { id: { in: ids } } })),
     customer: byId((ids) => db.customer.findMany({ where: { id: { in: ids } } })),
+    photoUpload: byId((ids) => db.photoUpload.findMany({ where: { id: { in: ids } } })),
     evidence: byOrder<Evidence>(MAX_EVIDENCE, (ids) =>
       db.evidence.findMany({
         where: { orderId: { in: ids }, ...(isClient && { visibleToClient: true }) },
