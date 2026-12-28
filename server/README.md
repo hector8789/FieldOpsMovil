@@ -66,7 +66,7 @@ Para probarlo en tu computadora, `docker compose up -d --wait` ya levanta un S3 
 
 Para probarlo en tu computadora, pon esos tres valores en `server/.dev.vars`, ejecuta `npm run worker:build` y luego `npm run worker:dev`.
 
-> **`DEMO_MODE` borra la base completa cada día a las 10:00 UTC** y vuelve a cargar los datos de demostración. Quítalo de `wrangler.jsonc` si vas a guardar datos reales. Las cuentas y la contraseña de la demo son públicas; las fotos tienen un tope de 200 subidas al día.
+> **`DEMO_MODE` borra la base completa cada día a las 10:00 UTC** y vuelve a cargar los datos de demostración. Quítalo de `wrangler.jsonc` si vas a guardar datos reales. Las cuentas y la contraseña de la demo son públicas, así que esas cuentas no se pueden dar de baja; las fotos tienen un tope de 200 subidas al día.
 
 ## Pruebas
 
