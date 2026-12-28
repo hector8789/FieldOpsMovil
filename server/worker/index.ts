@@ -7,7 +7,7 @@ import { type CloseCode, makeServer } from "graphql-ws";
 import typeDefs from "../../docs/schema.graphql";
 import { createApp } from "../src/app.js";
 import { loadEnv } from "../src/config/env.js";
-import { seedDemo } from "../src/demo/seedDemo.js";
+import { isDemoAccount, seedDemo } from "../src/demo/seedDemo.js";
 import { buildSchema } from "../src/graphql/schema.js";
 import { MAX_WS_MESSAGE_BYTES, subscriptionOptions } from "../src/graphql/subscriptions.js";
 import type { Db } from "../src/infra/prisma.js";
@@ -65,7 +65,7 @@ export class FieldOpsApi extends DurableObject<WorkerEnv> {
     const db = this.database();
     if (this.env.DEMO_MODE === "true") await seedDemo(db, env.BCRYPT_COST);
     const storage = new R2PhotoStorage(this.env.PHOTOS, this.ctx.storage, origin, env.UPLOAD_SIGNING_SECRET);
-    const services = createServices(env, db, storage);
+    const services = createServices(env, db, storage, undefined, this.env.DEMO_MODE === "true" ? isDemoAccount : undefined);
     const schema = buildSchema(typeDefs);
     const { app } = await createApp({
       env,

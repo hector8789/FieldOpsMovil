@@ -6,6 +6,8 @@ import type { Db } from "../infra/prisma.js";
 
 /** Pública a propósito: está en el README. */
 export const DEMO_PASSWORD = "FieldOps-Demo-2027";
+/** Cuentas de la empresa demo, que comparten todos los visitantes. */
+export const isDemoAccount = (email: string) => email.endsWith("@demo.fieldops.dev");
 const ADMIN_EMAIL = "admin@demo.fieldops.dev";
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;

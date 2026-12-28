@@ -14,6 +14,8 @@ export class UserService {
   constructor(
     private readonly db: Db,
     private readonly hashPassword: (password: string) => Promise<string>,
+    /** Cuentas que nadie puede dar de baja. La demo pública protege las suyas, que comparten todos los visitantes. */
+    private readonly isProtected: (email: string) => boolean = () => false,
   ) {}
 
   me = (viewer: Viewer) => this.db.user.findUniqueOrThrow({ where: { id: viewer.id } });
@@ -85,6 +87,7 @@ export class UserService {
       if (!user) throw notFound("el usuario");
 
       if (fields.isActive === false && user.isActive) {
+        if (this.isProtected(user.email)) throw conflict("Las cuentas de la demo no se pueden dar de baja.");
         if (user.role === "ADMIN") {
           const admins = await tx.user.count({
             where: { organizationId: viewer.organizationId, role: "ADMIN", isActive: true },

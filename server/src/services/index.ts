@@ -19,6 +19,7 @@ export function createServices(
   db: Db,
   storage: PhotoStorage,
   limiter = new RateLimiter(LOGIN_ATTEMPTS, LOGIN_WINDOW_MS),
+  isProtectedAccount?: (email: string) => boolean,
 ) {
   const feed = new OrderFeed();
   const auth = new AuthService(db, new TokenService(env.JWT_ACCESS_SECRET, env.ACCESS_TOKEN_TTL_MINUTES), limiter, {
@@ -31,7 +32,7 @@ export function createServices(
     orders: new OrderService(db, feed),
     evidence: new EvidenceService(db, feed, storage),
     customers: new CustomerService(db),
-    users: new UserService(db, auth.hashPassword),
+    users: new UserService(db, auth.hashPassword, isProtectedAccount),
     metrics: new MetricsService(db),
   };
 }
