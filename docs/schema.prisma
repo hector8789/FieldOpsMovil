@@ -9,6 +9,15 @@ generator client {
   importFileExtension = "js"
 }
 
+/// El mismo cliente para Cloudflare Workers, que carga WebAssembly de otra forma. Solo lo usa worker/.
+generator clientWorker {
+  provider            = "prisma-client"
+  output              = "../worker/generated/prisma"
+  runtime             = "workerd"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
 datasource db {
   provider = "postgresql"
 }
