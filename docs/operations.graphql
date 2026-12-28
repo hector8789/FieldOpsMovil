@@ -122,6 +122,36 @@ query DashboardMetrics($from: DateTime!, $to: DateTime!) {
   }
 }
 
+# { "first": 15, "search": "hotel", "isActive": true }
+query Customers($first: Int!, $after: String, $search: String, $isActive: Boolean) {
+  customers(first: $first, after: $after, search: $search, isActive: $isActive) {
+    totalCount
+    pageInfo { hasNextPage endCursor }
+    edges { node { id name contactName email phone isActive defaultLocation { address latitude longitude } } }
+  }
+}
+
+# { "input": { "name": "Hotel Mirador", "email": "recepcion@example.com", "defaultLocation": { "address": "Reforma 325" } } }
+mutation CreateCustomer($input: CreateCustomerInput!) {
+  createCustomer(input: $input) { id name }
+}
+
+# { "input": { "customerId": "...", "isActive": false } }
+mutation UpdateCustomer($input: UpdateCustomerInput!) {
+  updateCustomer(input: $input) { id name isActive }
+}
+
+# customerId solo va con role CLIENT.
+# { "input": { "fullName": "Ana Ruiz", "email": "ana@example.com", "role": "CLIENT", "customerId": "...", "initialPassword": "..." } }
+mutation CreateUser($input: CreateUserInput!) {
+  createUser(input: $input) { id fullName email role customer { id name } }
+}
+
+# { "input": { "userId": "...", "isActive": false } }
+mutation UpdateUser($input: UpdateUserInput!) {
+  updateUser(input: $input) { id fullName phone isActive }
+}
+
 query AssignableTechnicians($search: String) {
   users(first: 50, filter: { role: TECHNICIAN, isActive: true, search: $search }) {
     edges { node { id fullName phone } }

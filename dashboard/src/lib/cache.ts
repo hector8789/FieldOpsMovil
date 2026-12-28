@@ -12,6 +12,8 @@ export const createCache = (): InMemoryCache =>
         fields: {
           // Una lista por combinación de filtro y orden; las páginas se acumulan.
           serviceOrders: relayStylePagination(['filter', 'sort']),
+          customers: relayStylePagination(['search', 'isActive']),
+          users: relayStylePagination(['filter']),
         },
       },
       ServiceOrder: {

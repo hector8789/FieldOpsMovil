@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { MapContainer, Marker, TileLayer, useMap, useMapEvents, ZoomControl } from 'react-leaflet';
 import { ATTRIBUTION, INITIAL_VIEW, TILE_URL } from '../lib/mapConfig';
 import type { Position } from '../lib/mapGroups';
+import { CancelZoom } from './CancelZoom';
 
 const STREET_ZOOM = 15;
 const PIN_SIZE = 32;
@@ -38,6 +39,7 @@ const LocationPicker = ({ position, near, onChange }: Props) => {
         <MapContainer ref={map} {...view} maxZoom={19} scrollWheelZoom={false} zoomControl={false}>
           <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxZoom={19} />
           <ZoomControl zoomInTitle="Acercar" zoomOutTitle="Alejar" />
+          <CancelZoom />
           <KeepSized />
           <Follow focus={focus} chosen={chosen} />
           <PlaceOnClick onChange={place} />
@@ -86,7 +88,7 @@ const PlaceOnClick = ({ onChange }: Pick<Props, 'onChange'>) => {
 const DraggablePin = ({ position, onChange }: { position: Position; onChange: Props['onChange'] }) => {
   const marker = useRef<LeafletMarker>(null);
   const icon = useMemo(() => divIcon({
-    className: '', html: '<span class="pin" role="img" aria-label="Pin de la orden"></span>', iconSize: [PIN_SIZE, PIN_SIZE],
+    className: '', html: '<span class="pin" role="img" aria-label="Pin elegido"></span>', iconSize: [PIN_SIZE, PIN_SIZE],
   }), []);
   const handlers = useMemo(() => ({
     dragend: () => {

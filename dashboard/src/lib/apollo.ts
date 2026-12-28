@@ -76,6 +76,11 @@ const wsClient = createClient({
     connecting: () => connection.set(connection.get() === 'offline' ? 'offline' : 'connecting'),
     connected: () => connection.set('live'),
     closed: (event) => {
+      // 1000: el propio panel cerró porque ninguna pantalla escucha. No es un corte.
+      if (event instanceof CloseEvent && event.code === 1000) {
+        connection.reset();
+        return;
+      }
       // 4403: el servidor cerró porque el token venció. Al reconectar se pide otro.
       if (event instanceof CloseEvent && event.code === 4403) session.invalidateAccess();
       connection.set('offline');

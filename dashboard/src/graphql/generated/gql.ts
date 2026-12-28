@@ -27,7 +27,14 @@ type Documents = {
     "\n  fragment EventFields on ServiceOrderEvent {\n    id\n    type\n    fromStatus\n    toStatus\n    note\n    createdAt\n    actor {\n      id\n      fullName\n    }\n  }\n": typeof types.EventFieldsFragmentDoc,
     "\n  query Metrics($from: DateTime!, $to: DateTime!) {\n    dashboardMetrics(from: $from, to: $to) {\n      activeCount\n      unassignedCount\n      overdueCount\n      urgentActiveCount\n      completedInPeriod\n      averageResolutionMinutes\n      countsByStatus {\n        status\n        count\n      }\n    }\n  }\n": typeof types.MetricsDocument,
     "\n  query Technicians {\n    users(first: 100, filter: { role: TECHNICIAN, isActive: true }) {\n      edges {\n        node {\n          id\n          fullName\n        }\n      }\n    }\n  }\n": typeof types.TechniciansDocument,
-    "\n  query Customers {\n    customers(first: 100, isActive: true) {\n      edges {\n        node {\n          id\n          name\n          defaultLocation {\n            address\n            latitude\n            longitude\n          }\n        }\n      }\n    }\n  }\n": typeof types.CustomersDocument,
+    "\n  fragment CustomerFields on Customer {\n    id\n    name\n    contactName\n    email\n    phone\n    isActive\n    defaultLocation {\n      address\n      latitude\n      longitude\n    }\n  }\n": typeof types.CustomerFieldsFragmentDoc,
+    "\n  fragment UserFields on User {\n    id\n    fullName\n    email\n    phone\n    role\n    isActive\n    customer {\n      id\n      name\n    }\n  }\n": typeof types.UserFieldsFragmentDoc,
+    "\n  query Customers($first: Int!, $after: String, $search: String, $isActive: Boolean) {\n    customers(first: $first, after: $after, search: $search, isActive: $isActive) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...CustomerFields\n        }\n      }\n    }\n  }\n": typeof types.CustomersDocument,
+    "\n  query Users($first: Int!, $after: String, $filter: UserFilter) {\n    users(first: $first, after: $after, filter: $filter) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...UserFields\n        }\n      }\n    }\n  }\n": typeof types.UsersDocument,
+    "\n  mutation CreateCustomer($input: CreateCustomerInput!) {\n    createCustomer(input: $input) {\n      ...CustomerFields\n    }\n  }\n": typeof types.CreateCustomerDocument,
+    "\n  mutation UpdateCustomer($input: UpdateCustomerInput!) {\n    updateCustomer(input: $input) {\n      ...CustomerFields\n    }\n  }\n": typeof types.UpdateCustomerDocument,
+    "\n  mutation CreateUser($input: CreateUserInput!) {\n    createUser(input: $input) {\n      ...UserFields\n    }\n  }\n": typeof types.CreateUserDocument,
+    "\n  mutation UpdateUser($input: UpdateUserInput!) {\n    updateUser(input: $input) {\n      ...UserFields\n    }\n  }\n": typeof types.UpdateUserDocument,
     "\n  mutation ChangeStatus($input: ChangeOrderStatusInput!) {\n    changeOrderStatus(input: $input) {\n      ...OrderFields\n    }\n  }\n": typeof types.ChangeStatusDocument,
     "\n  mutation AssignTechnician($input: AssignTechnicianInput!) {\n    assignTechnician(input: $input) {\n      ...OrderFields\n    }\n  }\n": typeof types.AssignTechnicianDocument,
     "\n  mutation ChangePriority($input: UpdateServiceOrderInput!) {\n    updateServiceOrder(input: $input) {\n      ...OrderFields\n    }\n  }\n": typeof types.ChangePriorityDocument,
@@ -50,7 +57,14 @@ const documents: Documents = {
     "\n  fragment EventFields on ServiceOrderEvent {\n    id\n    type\n    fromStatus\n    toStatus\n    note\n    createdAt\n    actor {\n      id\n      fullName\n    }\n  }\n": types.EventFieldsFragmentDoc,
     "\n  query Metrics($from: DateTime!, $to: DateTime!) {\n    dashboardMetrics(from: $from, to: $to) {\n      activeCount\n      unassignedCount\n      overdueCount\n      urgentActiveCount\n      completedInPeriod\n      averageResolutionMinutes\n      countsByStatus {\n        status\n        count\n      }\n    }\n  }\n": types.MetricsDocument,
     "\n  query Technicians {\n    users(first: 100, filter: { role: TECHNICIAN, isActive: true }) {\n      edges {\n        node {\n          id\n          fullName\n        }\n      }\n    }\n  }\n": types.TechniciansDocument,
-    "\n  query Customers {\n    customers(first: 100, isActive: true) {\n      edges {\n        node {\n          id\n          name\n          defaultLocation {\n            address\n            latitude\n            longitude\n          }\n        }\n      }\n    }\n  }\n": types.CustomersDocument,
+    "\n  fragment CustomerFields on Customer {\n    id\n    name\n    contactName\n    email\n    phone\n    isActive\n    defaultLocation {\n      address\n      latitude\n      longitude\n    }\n  }\n": types.CustomerFieldsFragmentDoc,
+    "\n  fragment UserFields on User {\n    id\n    fullName\n    email\n    phone\n    role\n    isActive\n    customer {\n      id\n      name\n    }\n  }\n": types.UserFieldsFragmentDoc,
+    "\n  query Customers($first: Int!, $after: String, $search: String, $isActive: Boolean) {\n    customers(first: $first, after: $after, search: $search, isActive: $isActive) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...CustomerFields\n        }\n      }\n    }\n  }\n": types.CustomersDocument,
+    "\n  query Users($first: Int!, $after: String, $filter: UserFilter) {\n    users(first: $first, after: $after, filter: $filter) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...UserFields\n        }\n      }\n    }\n  }\n": types.UsersDocument,
+    "\n  mutation CreateCustomer($input: CreateCustomerInput!) {\n    createCustomer(input: $input) {\n      ...CustomerFields\n    }\n  }\n": types.CreateCustomerDocument,
+    "\n  mutation UpdateCustomer($input: UpdateCustomerInput!) {\n    updateCustomer(input: $input) {\n      ...CustomerFields\n    }\n  }\n": types.UpdateCustomerDocument,
+    "\n  mutation CreateUser($input: CreateUserInput!) {\n    createUser(input: $input) {\n      ...UserFields\n    }\n  }\n": types.CreateUserDocument,
+    "\n  mutation UpdateUser($input: UpdateUserInput!) {\n    updateUser(input: $input) {\n      ...UserFields\n    }\n  }\n": types.UpdateUserDocument,
     "\n  mutation ChangeStatus($input: ChangeOrderStatusInput!) {\n    changeOrderStatus(input: $input) {\n      ...OrderFields\n    }\n  }\n": types.ChangeStatusDocument,
     "\n  mutation AssignTechnician($input: AssignTechnicianInput!) {\n    assignTechnician(input: $input) {\n      ...OrderFields\n    }\n  }\n": types.AssignTechnicianDocument,
     "\n  mutation ChangePriority($input: UpdateServiceOrderInput!) {\n    updateServiceOrder(input: $input) {\n      ...OrderFields\n    }\n  }\n": types.ChangePriorityDocument,
@@ -129,7 +143,35 @@ export function graphql(source: "\n  query Technicians {\n    users(first: 100, 
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
-export function graphql(source: "\n  query Customers {\n    customers(first: 100, isActive: true) {\n      edges {\n        node {\n          id\n          name\n          defaultLocation {\n            address\n            latitude\n            longitude\n          }\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query Customers {\n    customers(first: 100, isActive: true) {\n      edges {\n        node {\n          id\n          name\n          defaultLocation {\n            address\n            latitude\n            longitude\n          }\n        }\n      }\n    }\n  }\n"];
+export function graphql(source: "\n  fragment CustomerFields on Customer {\n    id\n    name\n    contactName\n    email\n    phone\n    isActive\n    defaultLocation {\n      address\n      latitude\n      longitude\n    }\n  }\n"): (typeof documents)["\n  fragment CustomerFields on Customer {\n    id\n    name\n    contactName\n    email\n    phone\n    isActive\n    defaultLocation {\n      address\n      latitude\n      longitude\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  fragment UserFields on User {\n    id\n    fullName\n    email\n    phone\n    role\n    isActive\n    customer {\n      id\n      name\n    }\n  }\n"): (typeof documents)["\n  fragment UserFields on User {\n    id\n    fullName\n    email\n    phone\n    role\n    isActive\n    customer {\n      id\n      name\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Customers($first: Int!, $after: String, $search: String, $isActive: Boolean) {\n    customers(first: $first, after: $after, search: $search, isActive: $isActive) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...CustomerFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query Customers($first: Int!, $after: String, $search: String, $isActive: Boolean) {\n    customers(first: $first, after: $after, search: $search, isActive: $isActive) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...CustomerFields\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Users($first: Int!, $after: String, $filter: UserFilter) {\n    users(first: $first, after: $after, filter: $filter) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...UserFields\n        }\n      }\n    }\n  }\n"): (typeof documents)["\n  query Users($first: Int!, $after: String, $filter: UserFilter) {\n    users(first: $first, after: $after, filter: $filter) {\n      totalCount\n      pageInfo {\n        hasNextPage\n        endCursor\n      }\n      edges {\n        cursor\n        node {\n          ...UserFields\n        }\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateCustomer($input: CreateCustomerInput!) {\n    createCustomer(input: $input) {\n      ...CustomerFields\n    }\n  }\n"): (typeof documents)["\n  mutation CreateCustomer($input: CreateCustomerInput!) {\n    createCustomer(input: $input) {\n      ...CustomerFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateCustomer($input: UpdateCustomerInput!) {\n    updateCustomer(input: $input) {\n      ...CustomerFields\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateCustomer($input: UpdateCustomerInput!) {\n    updateCustomer(input: $input) {\n      ...CustomerFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation CreateUser($input: CreateUserInput!) {\n    createUser(input: $input) {\n      ...UserFields\n    }\n  }\n"): (typeof documents)["\n  mutation CreateUser($input: CreateUserInput!) {\n    createUser(input: $input) {\n      ...UserFields\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation UpdateUser($input: UpdateUserInput!) {\n    updateUser(input: $input) {\n      ...UserFields\n    }\n  }\n"): (typeof documents)["\n  mutation UpdateUser($input: UpdateUserInput!) {\n    updateUser(input: $input) {\n      ...UserFields\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

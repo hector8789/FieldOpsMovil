@@ -48,6 +48,26 @@ describe("administración", () => {
     await api.fails("BAD_USER_INPUT", CREATE, { input: { ...input, role: "TECHNICIAN", customerId: c.customerId } }, c.admin);
   });
 
+  it("da de alta a un usuario una sola vez por correo, sin distinguir mayúsculas", async () => {
+    const CREATE = `mutation($input: CreateUserInput!) { createUser(input: $input) { id email } }`;
+    const email = `${randomUUID()}@test.dev`;
+    const input = { fullName: "Ana", email: email.toUpperCase(), role: "TECHNICIAN", initialPassword: PASSWORD };
+    expect((await api.ok(CREATE, { input }, c.admin)).createUser.email).toBe(email);
+    await api.fails("CONFLICT", CREATE, { input: { ...input, email } }, c.admin);
+    await api.login(email);
+  });
+
+  it("edita un cliente: lo ausente no cambia y null borra", async () => {
+    const UPDATE = `mutation($input: UpdateCustomerInput!) { updateCustomer(input: $input) { name email phone defaultLocation { address } } }`;
+    const change = async (input: object) =>
+      (await api.ok(UPDATE, { input: { customerId: c.customerId, ...input } }, c.admin)).updateCustomer;
+    await change({ email: "a@test.dev", phone: "555", defaultLocation: { address: "Calle 1" } });
+    expect(await change({ phone: null })).toEqual({
+      name: "Cliente Uno", email: "a@test.dev", phone: null, defaultLocation: { address: "Calle 1" },
+    });
+    expect((await change({ defaultLocation: null })).defaultLocation).toBeNull();
+  });
+
   it("no crea órdenes para un cliente inactivo", async () => {
     await api.ok(`mutation($i: UpdateCustomerInput!) { updateCustomer(input: $i) { id } }`, { i: { customerId: c.customerId, isActive: false } }, c.admin);
     const input = { idempotencyKey: randomUUID(), customerId: c.customerId, title: "Orden", location: { address: "x" } };

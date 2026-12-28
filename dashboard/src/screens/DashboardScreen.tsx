@@ -1,7 +1,6 @@
 import { useQuery } from '@apollo/client/react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Icon } from '../components/Icon';
-import { LiveBadge } from '../components/LiveBadge';
 import { LiveFeed } from '../components/LiveFeed';
 import { MetricTiles } from '../components/MetricTiles';
 import { NewOrderDialog } from '../components/NewOrderDialog';
@@ -18,7 +17,6 @@ import { useMapOrders } from '../hooks/useMapOrders';
 import { useMetrics } from '../hooks/useMetrics';
 import { INITIAL_FILTER, useOrders, type OrderFilterState } from '../hooks/useOrders';
 import { errorMessage } from '../lib/errors';
-import { initials } from '../lib/format';
 
 // Leaflet va en su propio archivo: la lista no espera a que se descargue.
 const OrdersMap = lazy(() => import('../components/OrdersMap'));
@@ -28,10 +26,9 @@ const NOBODY: { id: string; fullName: string }[] = [];
 
 interface Props {
   viewer: ViewerFieldsFragment;
-  onSignOut: () => void;
 }
 
-export const DashboardScreen = ({ viewer, onSignOut }: Props) => {
+export const DashboardScreen = ({ viewer }: Props) => {
   const [filter, setFilter] = useState(INITIAL_FILTER);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -41,7 +38,7 @@ export const DashboardScreen = ({ viewer, onSignOut }: Props) => {
   const list = useOrders(applied);
   const map = useMapOrders(applied);
   const { metrics, error: metricsError, revalidate: revalidateMetrics } = useMetrics(viewer.organization.timezone);
-  const technicians = useQuery(TECHNICIANS, { fetchPolicy: 'cache-first' }).data?.users.edges.map((e) => e.node) ?? NOBODY;
+  const technicians = useQuery(TECHNICIANS).data?.users.edges.map((e) => e.node) ?? NOBODY;
 
   // Si la red falla, se conserva lo que ya está en pantalla y el indicador en vivo avisa.
   const revalidate = (): void => void Promise.allSettled([list.revalidate(), map.revalidate(), revalidateMetrics()]);
@@ -52,18 +49,7 @@ export const DashboardScreen = ({ viewer, onSignOut }: Props) => {
   const closeDrawer = useCallback(() => setSelectedId(null), []);
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <p className="brand">FieldOps</p>
-        <span className="org">{viewer.organization.name}</span>
-        <LiveBadge />
-        <span className="viewer">
-          <span className="avatar" aria-hidden="true">{initials(viewer.fullName)}</span>
-          <span className="viewer-name">{viewer.fullName}</span>
-        </span>
-        <button type="button" className="button button-quiet" onClick={onSignOut}>Salir</button>
-      </header>
-
+    <>
       <main>
         <div className="page-head">
           <h1>Órdenes de servicio</h1>
@@ -130,7 +116,7 @@ export const DashboardScreen = ({ viewer, onSignOut }: Props) => {
           onClose={() => setCreating(false)}
         />
       )}
-    </div>
+    </>
   );
 };
 

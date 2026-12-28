@@ -7,6 +7,7 @@ import { errorMessage } from '../lib/errors';
 import { PRIORITY_LABEL, STATUS_LABEL } from '../lib/labels';
 import { ATTRIBUTION, INITIAL_VIEW, TILE_URL } from '../lib/mapConfig';
 import { groupByPixel, placeOrders, type PlacedOrder } from '../lib/mapGroups';
+import { CancelZoom } from './CancelZoom';
 import { ICON_PATHS } from './Icon';
 import { Notice } from './Notice';
 import { StatusTag } from './Tags';
@@ -37,6 +38,7 @@ const OrdersMap = ({ orders, totalCount, filterKey, error, revalidate, recentIds
         <MapContainer ref={map} {...INITIAL_VIEW} maxZoom={19} scrollWheelZoom={false} zoomControl={false}>
           <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxZoom={19} eventHandlers={tileEvents} />
           <ZoomControl zoomInTitle="Acercar" zoomOutTitle="Alejar" />
+          <CancelZoom />
           <FitOnFilter placed={placed} filterKey={filterKey} />
           <Pins placed={placed} recentIds={recentIds} selectedId={selectedId} onOpen={onOpen} />
         </MapContainer>
