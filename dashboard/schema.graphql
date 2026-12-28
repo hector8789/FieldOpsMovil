@@ -158,7 +158,7 @@ type ServiceOrder {
   version: Int!
   "Estatus a los que quien consulta puede pasar la orden ahora con changeOrderStatus."
   availableTransitions: [OrderStatus!]!
-  "De la más reciente a la más antigua, 30 como máximo por orden (después, CONFLICT). CLIENT solo recibe las visibles para él."
+  "De la más reciente a la más antigua, 30 como máximo por orden (después, CONFLICT). Una orden CANCELLED no admite evidencia nueva (CONFLICT). CLIENT solo recibe las visibles para él."
   evidence: [Evidence!]!
   "Historial, del más reciente al más antiguo, hasta 100. CLIENT no recibe UPDATED, UNASSIGNED ni los eventos de evidencia."
   events: [ServiceOrderEvent!]!
@@ -329,7 +329,7 @@ input ServiceOrderFilter {
   scheduledFrom: DateTime
   "Exclusivo."
   scheduledTo: DateTime
-  "Busca sin distinguir mayúsculas en folio, título, dirección y nombre del cliente. Mínimo 2 caracteres."
+  "Busca sin distinguir mayúsculas en folio, título, dirección y nombre del cliente. Mínimo 2 caracteres. El folio se busca por número exacto (OS-000123 o 123)."
   search: String
 }
 
@@ -481,7 +481,7 @@ type Mutation {
 
   "Roles: ADMIN, CLIENT. Responde CONFLICT si el Customer está inactivo."
   createServiceOrder(input: CreateServiceOrderInput!): ServiceOrder!
-  "Roles: ADMIN. No aplica a órdenes COMPLETED o CANCELLED."
+  "Roles: ADMIN. Responde CONFLICT si la orden está COMPLETED o CANCELLED."
   updateServiceOrder(input: UpdateServiceOrderInput!): ServiceOrder!
   "Roles: ADMIN. Válida en NEW, ASSIGNED, EN_ROUTE y ON_HOLD. Con técnico, la orden queda en ASSIGNED."
   assignTechnician(input: AssignTechnicianInput!): ServiceOrder!

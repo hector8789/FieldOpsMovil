@@ -55,14 +55,15 @@ const setup = (overrides: Record<string, Handler> = {}) => {
     const timer = setTimeout(() => {
       observer.next(handlers[name]!(operation.variables));
       observer.complete();
-    }, 20);
+      // Más lento al cambiar el estatus: da tiempo a ver la capa optimista aunque la máquina esté cargada.
+    }, name === 'ChangeStatus' ? 300 : 20);
     return () => clearTimeout(timer);
   }));
   const client = new ApolloClient({
     cache: createCache(),
     link: ApolloLink.split((op) => op.operationName === 'OrderChanged', live, http),
   });
-  render(<ApolloProvider client={client}><DashboardScreen viewer={viewer} onSignOut={() => undefined} /></ApolloProvider>);
+  render(<ApolloProvider client={client}><DashboardScreen viewer={viewer} /></ApolloProvider>);
   const push = (order: ReturnType<typeof makeOrder>) => act(() => live.simulateResult({ result: { data: { serviceOrderChanged: {
     __typename: 'ServiceOrderChange', orderId: order.id, type: 'STATUS_CHANGED', order,
     event: {
@@ -198,8 +199,9 @@ describe('DashboardScreen', () => {
 
   it('crea una orden en otra dirección con las coordenadas del pin y no las del cliente', async () => {
     const { requests } = setup({
-      Customers: () => ({ data: { customers: { __typename: 'CustomerConnection', edges: [{ __typename: 'CustomerEdge', node: {
-        __typename: 'Customer', id: 'c-1', name: 'Hotel Mirador', defaultLocation: makeLocation(19.4, -99.1),
+      Customers: () => ({ data: { customers: { __typename: 'CustomerConnection', totalCount: 1,
+        pageInfo: { __typename: 'PageInfo', hasNextPage: false, endCursor: null }, edges: [{ __typename: 'CustomerEdge', cursor: 'c', node: {
+        __typename: 'Customer', id: 'c-1', name: 'Hotel Mirador', contactName: null, email: null, phone: null, isActive: true, defaultLocation: makeLocation(19.4, -99.1),
       } }] } } }),
       CreateOrder: () => ({ errors: [new GraphQLError('no', { extensions: { code: 'CONFLICT' } })] }),
     });

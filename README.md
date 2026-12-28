@@ -40,11 +40,17 @@ Primera versión, 27 de diciembre de 2026. Esta tabla es la referencia de lo que
 
 ## Qué hace el panel hoy
 
+| Ficha de un cliente | Alta de un usuario |
+|---|---|
+| ![Edición de un cliente con su ubicación](dashboard/docs/capturas/7-clientes.png) | ![Alta de una cuenta con rol Cliente](dashboard/docs/capturas/8-usuarios.png) |
+
 - **Cambios en vivo.** Una suscripción GraphQL por WebSocket actualiza la fila, el detalle y la actividad. Unos instantes después se recalculan las métricas y los totales.
 - **Métricas.** Activas, urgentes, sin asignar, atrasadas, completadas hoy y tiempo promedio. «Hoy» se calcula en la zona horaria de la empresa.
 - **Lista de órdenes.** Búsqueda por folio, título, cliente o dirección, filtros por estatus, prioridad y técnico, y paginación por cursor.
 - **Mapa.** Los mismos filtros que la lista, con un pin por orden según su estatus y una marca en las urgentes. Los pines que se taparían se agrupan, y cada cambio en vivo actualiza el suyo. Muestra hasta 100 órdenes, las de cita más próxima.
 - **Gestión.** Crear órdenes, asignar técnico y cambiar estatus o prioridad, con UI optimista que se revierte si el servidor rechaza el cambio.
+- **Clientes.** Alta, edición y baja, con búsqueda, datos de contacto y dirección habitual con su pin. Un cliente inactivo conserva sus órdenes y no admite nuevas.
+- **Usuarios.** Alta de técnicos, clientes y administradores con una contraseña inicial aleatoria que se muestra una sola vez para compartirla. Desactivar una cuenta cierra sus sesiones; el servidor lo impide si es el último administrador o un técnico con órdenes activas.
 - **Evidencia para el cliente.** Cada nota o foto nace interna, y una casilla decide si el cliente la ve.
 - **Cortes de conexión.** El panel avisa, se reconecta solo y recupera los cambios que ocurrieron mientras tanto.
 - **Sesión.** Sigue abierta cuando vence el token o se reinicia el servidor. Access token en memoria y renovación única compartida entre peticiones simultáneas. Solo entra el rol Admin.
@@ -212,9 +218,9 @@ subscription {
 ## Pruebas
 
 ```bash
-cd dashboard && npm test    # 22 pruebas de caché, sesión, periodo, mapa y pantalla
+cd dashboard && npm test    # 29 pruebas de caché, sesión, periodo, mapa y pantallas
 cd mobile && npm test       # 25 pruebas de los flujos críticos
-cd server && npm test       # 56 pruebas con HTTP, WebSocket, PostgreSQL y S3 reales; usa la base fieldops_test
+cd server && npm test       # 58 pruebas con HTTP, WebSocket, PostgreSQL y S3 reales; usa la base fieldops_test
 ```
 
 La prueba de punta a punta necesita la API y el panel en marcha, y Google Chrome:
@@ -238,9 +244,10 @@ Entra al panel, cambia un estatus como técnico desde fuera del navegador y fall
 4. Abre una orden sin asignar, elige un técnico, inicia el trabajo y pausa la orden: la nota es obligatoria.
 5. En otra ventana, entra a la app como Cliente y solicita un servicio en una dirección nueva. Aparece en el panel sin recargar: ábrela, pulsa **Ubicar en el mapa** y asígnala. El cliente ve el nombre del técnico al momento.
 6. En una orden con evidencia, marca **Visible para el cliente** y mírala aparecer en su app.
-7. Detén la API con Ctrl+C. El panel pasa a **Sin conexión, reintentando** y conserva lo que ya estaba en pantalla. Al arrancarla de nuevo se reconecta sin volver a pedir la contraseña.
+7. En **Clientes**, crea uno con su dirección. En **Usuarios**, créale una cuenta con rol Cliente y copia los datos: con ellos ya puede entrar a la app.
+8. Vuelve a **Órdenes** y detén la API con Ctrl+C. El panel pasa a **Sin conexión, reintentando** y conserva lo que ya estaba en pantalla. Al arrancarla de nuevo se reconecta sin volver a pedir la contraseña.
 
 ## Siguientes pasos
 
 - Probar la app en un teléfono físico, incluida la cámara, y en iOS.
-- Administrar clientes y usuarios desde el panel. Hoy se hace por la API (`createCustomer`, `createUser`).
+- Restablecer una contraseña olvidada y cambiar la inicial desde la app. Hoy el administrador tiene que crear otra cuenta con otro correo.

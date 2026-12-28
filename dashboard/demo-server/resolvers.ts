@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import { PubSub, withFilter } from 'graphql-subscriptions';
 import {
-  customers, makeEvent, orders, users,
-  type Location, type Order, type OrderEvent, type Priority, type Status, type User,
+  customers, makeEvent, orders, organization, users,
+  type Customer, type Location, type Order, type Role, type OrderEvent, type Priority, type Status, type User,
 } from './data.js';
 
 export interface Context { user: User | null }
@@ -12,14 +12,22 @@ const TOPIC = 'ORDER_CHANGED';
 const pubsub = new PubSub();
 const accessTokens = new Map<string, User>();
 const refreshTokens = new Map<string, User>();
+/** Contraseñas de las cuentas creadas en esta ejecución. Las de ejemplo usan DEMO_PASSWORD. */
+const passwords = new Map<string, string>();
+const DEMO_PASSWORD = 'fieldops-demo';
 
-export const userFromToken = (token: unknown): User | null =>
-  typeof token === 'string' ? (accessTokens.get(token) ?? null) : null;
+export const userFromToken = (token: unknown): User | null => {
+  const user = typeof token === 'string' ? accessTokens.get(token) : undefined;
+  return user?.isActive ? user : null;
+};
 export const userFromHeader = (header: string | undefined): User | null =>
   userFromToken(header?.replace(/^Bearer /, ''));
 
 const fail = (code: string, message: string): never => {
   throw new GraphQLError(message, { extensions: { code } });
+};
+const failField = (path: string, message: string): never => {
+  throw new GraphQLError('Revisa los datos enviados.', { extensions: { code: 'BAD_USER_INPUT', fields: [{ path, message }] } });
 };
 const requireUser = (ctx: Context): User => ctx.user ?? fail('UNAUTHENTICATED', 'Inicia sesión.');
 const requireAdmin = (ctx: Context): User => {
@@ -80,6 +88,19 @@ const paginate = <T extends { id: string }>(items: T[], first: number, after?: s
   };
 };
 
+const byName = <T,>(name: (item: T) => string) => (a: T, b: T): number => name(a).localeCompare(name(b), 'es');
+const matches = (search: string | null | undefined, ...values: string[]): boolean => {
+  const q = search?.trim().toLowerCase();
+  return !q || values.some((v) => v.toLowerCase().includes(q));
+};
+const sameState = (isActive: boolean, wanted: boolean | null | undefined): boolean => wanted == null || wanted === isActive;
+const toLocation = (l: Partial<Location> & { address: string }): Location =>
+  ({ address: l.address, latitude: l.latitude ?? null, longitude: l.longitude ?? null });
+
+interface CustomerInput {
+  name: string; contactName?: string | null; email?: string | null; phone?: string | null;
+  defaultLocation?: (Partial<Location> & { address: string }) | null;
+}
 interface OrderFilter {
   statuses?: Status[] | null; priorities?: Priority[] | null; technicianId?: string | null;
   customerId?: string | null; search?: string | null;
@@ -125,13 +146,17 @@ export const resolvers = {
       });
       return paginate(found, args.first, args.after);
     },
-    users: (_: unknown, a: { first: number; after?: string; filter?: { role?: string } }, ctx: Context) => {
+    users: (_: unknown, a: { first: number; after?: string; filter?: { role?: Role; isActive?: boolean; search?: string } }, ctx: Context) => {
       requireAdmin(ctx);
-      return paginate(users.filter((u) => !a.filter?.role || u.role === a.filter.role), a.first, a.after);
+      const f = a.filter ?? {};
+      const found = users.filter((u) =>
+        (!f.role || u.role === f.role) && sameState(u.isActive, f.isActive) && matches(f.search, u.fullName, u.email));
+      return paginate(found.sort(byName((u) => u.fullName)), a.first, a.after);
     },
-    customers: (_: unknown, a: { first: number; after?: string }, ctx: Context) => {
+    customers: (_: unknown, a: { first: number; after?: string; search?: string; isActive?: boolean }, ctx: Context) => {
       requireAdmin(ctx);
-      return paginate(customers, a.first, a.after);
+      const found = customers.filter((c) => sameState(c.isActive, a.isActive) && matches(a.search, c.name));
+      return paginate(found.sort(byName((c) => c.name)), a.first, a.after);
     },
     dashboardMetrics: (_: unknown, { from, to }: { from: string; to: string }, ctx: Context) => {
       requireAdmin(ctx);
@@ -155,7 +180,7 @@ export const resolvers = {
   Mutation: {
     login: (_: unknown, { input }: { input: { email: string; password: string } }) => {
       const user = users.find((u) => u.email === input.email.trim().toLowerCase());
-      return user && input.password === 'fieldops-demo'
+      return user?.isActive && input.password === (passwords.get(user.id) ?? DEMO_PASSWORD)
         ? issueSession(user)
         : fail('UNAUTHENTICATED', 'Correo o contraseña incorrectos.');
     },
@@ -202,7 +227,7 @@ export const resolvers = {
         fail('INVALID_TRANSITION', 'No se puede reasignar en este estatus.');
       }
       const technician = input.technicianId
-        ? (users.find((u) => u.id === input.technicianId && u.role === 'TECHNICIAN') ?? fail('NOT_FOUND', 'No existe ese técnico.'))
+        ? (users.find((u) => u.id === input.technicianId && u.role === 'TECHNICIAN' && u.isActive) ?? fail('NOT_FOUND', 'No existe ese técnico.'))
         : null;
       const from = order.status;
       order.assignedTechnician = technician;
@@ -246,20 +271,80 @@ export const resolvers = {
     ) => {
       const user = requireAdmin(ctx);
       const customer = customers.find((c) => c.id === input.customerId) ?? fail('BAD_USER_INPUT', 'Elige un cliente.');
+      if (!customer.isActive) fail('CONFLICT', 'El cliente está inactivo.');
       if (!input.title.trim()) fail('BAD_USER_INPUT', 'Escribe un título.');
-      const technician = users.find((u) => u.id === input.technicianId && u.role === 'TECHNICIAN') ?? null;
+      const technician = users.find((u) => u.id === input.technicianId && u.role === 'TECHNICIAN' && u.isActive) ?? null;
       const n = orders.length + 1;
       const at = new Date().toISOString();
       const order: Order = {
         id: `o-${n}`, code: `OS-${String(n).padStart(6, '0')}`, title: input.title.trim(),
         description: input.description ?? null, status: technician ? 'ASSIGNED' : 'NEW',
         priority: input.priority ?? 'MEDIUM', customer, assignedTechnician: technician,
-        location: { address: input.location.address, latitude: input.location.latitude ?? null, longitude: input.location.longitude ?? null },
+        location: toLocation(input.location),
         scheduledAt: input.scheduledAt ?? null, startedAt: null, completedAt: null,
         createdBy: user, createdAt: at, updatedAt: at, version: 0, evidence: [], events: [],
       };
       orders.push(order);
       return commit(order, makeEvent(order, 'CREATED', user, null, order.status, null, at));
+    },
+    createCustomer: (_: unknown, { input }: { input: CustomerInput }, ctx: Context) => {
+      requireAdmin(ctx);
+      if (!input.name.trim()) failField('name', 'Este campo es obligatorio.');
+      const customer: Customer = {
+        id: randomUUID(), name: input.name.trim(), contactName: input.contactName ?? null, email: input.email ?? null,
+        phone: input.phone ?? null, defaultLocation: input.defaultLocation ? toLocation(input.defaultLocation) : null,
+        isActive: true, createdAt: new Date().toISOString(),
+      };
+      customers.push(customer);
+      return customer;
+    },
+    updateCustomer: (
+      _: unknown,
+      { input: { customerId, defaultLocation, ...fields } }: { input: Partial<CustomerInput> & { customerId: string; isActive?: boolean } },
+      ctx: Context,
+    ) => {
+      requireAdmin(ctx);
+      const customer = customers.find((c) => c.id === customerId) ?? fail('NOT_FOUND', 'No encontramos el cliente.');
+      if (defaultLocation !== undefined) customer.defaultLocation = defaultLocation && toLocation(defaultLocation);
+      return Object.assign(customer, fields);
+    },
+    createUser: (
+      _: unknown,
+      { input }: { input: {
+        fullName: string; email: string; phone?: string | null; role: Role; customerId?: string | null; initialPassword: string;
+      } },
+      ctx: Context,
+    ) => {
+      requireAdmin(ctx);
+      const email = input.email.trim().toLowerCase();
+      if (users.some((u) => u.email === email)) fail('CONFLICT', 'Ese correo ya está registrado.');
+      if (input.initialPassword.length < 10) failField('initialPassword', 'Usa al menos 10 caracteres.');
+      const customer = customers.find((c) => c.id === input.customerId) ?? null;
+      if ((input.role === 'CLIENT') !== Boolean(customer)) failField('customerId', 'Elige un cliente solo para el rol Cliente.');
+      const user: User = {
+        id: randomUUID(), fullName: input.fullName.trim(), role: input.role, email, phone: input.phone ?? null,
+        isActive: true, customer, organization, createdAt: new Date().toISOString(),
+      };
+      users.push(user);
+      passwords.set(user.id, input.initialPassword);
+      return user;
+    },
+    updateUser: (
+      _: unknown,
+      { input: { userId, ...fields } }: { input: { userId: string; fullName?: string; phone?: string | null; isActive?: boolean } },
+      ctx: Context,
+    ) => {
+      requireAdmin(ctx);
+      const user = users.find((u) => u.id === userId) ?? fail('NOT_FOUND', 'No encontramos el usuario.');
+      if (fields.isActive === false && user.isActive) {
+        if (user.role === 'ADMIN' && users.filter((u) => u.role === 'ADMIN' && u.isActive).length === 1) {
+          fail('CONFLICT', 'Es el último admin activo de la empresa.');
+        }
+        if (orders.some((o) => isActive(o) && o.assignedTechnician?.id === userId)) {
+          fail('CONFLICT', 'El técnico tiene órdenes activas. Reasígnalas primero.');
+        }
+      }
+      return Object.assign(user, fields);
     },
   },
   Subscription: {

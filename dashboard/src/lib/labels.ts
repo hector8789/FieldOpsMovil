@@ -1,4 +1,4 @@
-import type { OrderEventType, OrderPriority, OrderStatus } from '../graphql/generated/graphql';
+import type { OrderEventType, OrderPriority, OrderStatus, Role } from '../graphql/generated/graphql';
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
   NEW: 'Sin asignar',
@@ -25,6 +25,12 @@ export const PRIORITY_LABEL: Record<OrderPriority, string> = {
   MEDIUM: 'Media',
   LOW: 'Baja',
 };
+export const ROLE_LABEL: Record<Role, string> = {
+  ADMIN: 'Administrador',
+  TECHNICIAN: 'Técnico',
+  CLIENT: 'Cliente',
+};
+export const ROLES: Role[] = ['TECHNICIAN', 'CLIENT', 'ADMIN'];
 export const EVENT_LABEL: Record<OrderEventType, string> = {
   CREATED: 'Orden creada',
   UPDATED: 'Datos actualizados',

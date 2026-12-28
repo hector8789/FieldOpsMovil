@@ -193,20 +193,101 @@ export const TECHNICIANS = graphql(`
   }
 `);
 
+export const CUSTOMER_FIELDS = graphql(`
+  fragment CustomerFields on Customer {
+    id
+    name
+    contactName
+    email
+    phone
+    isActive
+    defaultLocation {
+      address
+      latitude
+      longitude
+    }
+  }
+`);
+
+export const USER_FIELDS = graphql(`
+  fragment UserFields on User {
+    id
+    fullName
+    email
+    phone
+    role
+    isActive
+    customer {
+      id
+      name
+    }
+  }
+`);
+
 export const CUSTOMERS = graphql(`
-  query Customers {
-    customers(first: 100, isActive: true) {
+  query Customers($first: Int!, $after: String, $search: String, $isActive: Boolean) {
+    customers(first: $first, after: $after, search: $search, isActive: $isActive) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       edges {
+        cursor
         node {
-          id
-          name
-          defaultLocation {
-            address
-            latitude
-            longitude
-          }
+          ...CustomerFields
         }
       }
+    }
+  }
+`);
+
+export const USERS = graphql(`
+  query Users($first: Int!, $after: String, $filter: UserFilter) {
+    users(first: $first, after: $after, filter: $filter) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        cursor
+        node {
+          ...UserFields
+        }
+      }
+    }
+  }
+`);
+
+export const CREATE_CUSTOMER = graphql(`
+  mutation CreateCustomer($input: CreateCustomerInput!) {
+    createCustomer(input: $input) {
+      ...CustomerFields
+    }
+  }
+`);
+
+export const UPDATE_CUSTOMER = graphql(`
+  mutation UpdateCustomer($input: UpdateCustomerInput!) {
+    updateCustomer(input: $input) {
+      ...CustomerFields
+    }
+  }
+`);
+
+export const CREATE_USER = graphql(`
+  mutation CreateUser($input: CreateUserInput!) {
+    createUser(input: $input) {
+      ...UserFields
+    }
+  }
+`);
+
+export const UPDATE_USER = graphql(`
+  mutation UpdateUser($input: UpdateUserInput!) {
+    updateUser(input: $input) {
+      ...UserFields
     }
   }
 `);

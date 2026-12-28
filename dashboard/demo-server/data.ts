@@ -8,11 +8,11 @@ export const organization = { id: 'org-1', name: 'Servicios del Valle', timezone
 
 export interface User {
   id: string; fullName: string; role: Role; email: string; phone: string | null;
-  isActive: boolean; customer: null; organization: typeof organization; createdAt: string;
+  isActive: boolean; customer: Customer | null; organization: typeof organization; createdAt: string;
 }
 export interface Customer {
   id: string; name: string; contactName: string | null; email: string | null; phone: string | null;
-  defaultLocation: Location; isActive: boolean; createdAt: string;
+  defaultLocation: Location | null; isActive: boolean; createdAt: string;
 }
 export interface Location { address: string; latitude: number | null; longitude: number | null }
 export interface OrderEvent {
@@ -75,9 +75,12 @@ export const makeEvent = (
   note: string | null, createdAt = new Date().toISOString(),
 ): OrderEvent => ({ id: `e-${++eventSeq}`, orderId: order.id, type, fromStatus, toStatus, note, actor, createdAt });
 
+users.push({ ...user('u-c1', 'Gabriela Solís', 'CLIENT', 'gabriela@fieldops.test'), customer: customers[1]! });
+
 export const orders: Order[] = Array.from({ length: 48 }, (_, i) => {
   const status = statuses[i % statuses.length]!;
   const site = customers[(i * 3) % customers.length]!;
+  const location = site.defaultLocation!;
   const admin = users[0]!;
   const technician = status === 'NEW' ? null : users[1 + (i % 3)]!;
   const createdAt = hoursFromNow(-(48 - i) * 2.5 - 1);
@@ -86,7 +89,7 @@ export const orders: Order[] = Array.from({ length: 48 }, (_, i) => {
     id: `o-${i + 1}`, code: `OS-${String(i + 1).padStart(6, '0')}`, title: titles[i % titles.length]!,
     description: 'Reporte recibido por teléfono. Confirmar acceso con recepción.',
     status, priority: priorities[i % priorities.length]!, customer: site, assignedTechnician: technician,
-    location: site.defaultLocation, scheduledAt: i % 6 === 4 ? null : hoursFromNow((i % 12) * 4 - 8),
+    location, scheduledAt: i % 6 === 4 ? null : hoursFromNow((i % 12) * 4 - 8),
     startedAt: started ? hoursFromNow(-2.5) : null,
     completedAt: status === 'COMPLETED' ? hoursFromNow(-(i % 4) * 0.4 - 0.2) : null,
     createdBy: admin, createdAt, updatedAt: createdAt, version: 1, evidence: [], events: [],
