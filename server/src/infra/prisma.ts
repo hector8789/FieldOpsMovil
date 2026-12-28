@@ -1,11 +1,8 @@
-import { PrismaPg } from "@prisma/adapter-pg";
-import { Prisma, PrismaClient } from "../generated/prisma/client.js";
-
-export const createPrisma = (connectionString: string) =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+import type { Prisma, PrismaClient } from "../generated/prisma/client.js";
 
 export type Db = PrismaClient;
 export type Tx = Prisma.TransactionClient;
 
+/** Por nombre y no con instanceof: el cliente de Node y el de Cloudflare traen cada uno su clase de error. */
 export const isUniqueViolation = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+  error instanceof Error && error.name === "PrismaClientKnownRequestError" && "code" in error && error.code === "P2002";

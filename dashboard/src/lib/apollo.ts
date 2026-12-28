@@ -11,7 +11,8 @@ import { connection } from './connection';
 import { errorCode } from './errors';
 import { session, type Tokens } from './session';
 
-const HTTP_URL = import.meta.env.VITE_GRAPHQL_URL ?? 'http://localhost:4000/graphql';
+// Con una ruta como /graphql, la API está en el mismo sitio que el panel.
+const HTTP_URL = new URL(import.meta.env.VITE_GRAPHQL_URL ?? 'http://localhost:4000/graphql', window.location.href).href;
 const WS_URL = import.meta.env.VITE_WS_URL ?? HTTP_URL.replace(/^http/, 'ws');
 const PUBLIC_OPERATIONS = new Set(['Login', 'RefreshSession', 'Logout']);
 
