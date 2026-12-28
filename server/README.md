@@ -47,6 +47,27 @@ Cambiar de `local` a `s3` no mueve las fotos que ya estaban en disco.
 
 Para probarlo en tu computadora, `docker compose up -d --wait` ya levanta un S3 con el bucket `fieldops`: basta con `STORAGE_DRIVER=s3`.
 
+## Publicar en Cloudflare
+
+`wrangler.jsonc` y `worker/` publican la demo como un solo Worker: el panel como archivos estáticos, la API y el WebSocket en un Durable Object, y las fotos en un bucket de R2 sin acceso público. La base es un PostgreSQL externo. Usa los mismos servicios y resolvers que el servidor de Node.
+
+1. Crea el bucket `fieldops-demo-photos` con una regla que borre los objetos después de 1 día.
+2. En Cloudflare, en **Workers & Pages**, importa el repositorio con estos datos:
+
+   | Campo | Valor |
+   |---|---|
+   | Nombre del Worker | `fieldops-demo` |
+   | Directorio raíz | `server` |
+   | Comando de build | `npm run worker:build` |
+   | Comando de deploy | `npm run worker:deploy` |
+
+3. Agrega `DATABASE_URL` como variable secreta **de build**, para que cada despliegue aplique las migraciones.
+4. Agrega `DATABASE_URL`, `JWT_ACCESS_SECRET` y `UPLOAD_SIGNING_SECRET` como secretos **del Worker**.
+
+Para probarlo en tu computadora, pon esos tres valores en `server/.dev.vars`, ejecuta `npm run worker:build` y luego `npm run worker:dev`.
+
+> **`DEMO_MODE` borra la base completa cada día a las 10:00 UTC** y vuelve a cargar los datos de demostración. Quítalo de `wrangler.jsonc` si vas a guardar datos reales. Las cuentas y la contraseña de la demo son públicas; las fotos tienen un tope de 200 subidas al día.
+
 ## Pruebas
 
 ```bash
@@ -65,7 +86,9 @@ src/
   resolvers/   traducen GraphQL a servicios y declaran el rol de cada operación
   graphql/     contexto, control de acceso, DataLoader, formato de errores, límite de profundidad
   infra/       Prisma, almacenamiento de fotos, PubSub, límite de intentos
-  http/        subida y lectura de fotos con URL firmada (solo en disco)
+  http/        subida y lectura de fotos con URL firmada (disco y R2)
+  demo/        datos de demostración
+worker/        arranque en Cloudflare: Durable Object, WebSocket y fotos en R2
 prisma/        modelo, migraciones y seed
 tests/
 ```
@@ -83,6 +106,6 @@ El contrato vive en `../docs/schema.graphql`. El servidor lo lee de ahí y `npm 
 
 ## Límites conocidos
 
-- El PubSub y el límite de intentos viven en memoria: sirven para un proceso. Con varios hace falta Redis.
+- El PubSub y el límite de intentos viven en memoria: sirven para un proceso. Con varios hace falta Redis. En Cloudflare se cumple porque una sola instancia atiende toda la API.
 - En disco, las subidas que nunca se registran como evidencia no se borran solas. En S3 las borra la regla de `pending/`.
 - `npm audit` marca cuatro avisos altos en dependencias de la CLI de Prisma 7 (`effect` y `mysql2`), que el servidor no usa al atender peticiones.

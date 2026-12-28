@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Demo pública: panel, API, WebSocket y fotos en un solo Worker. Ver "Publicar en Cloudflare" en README.md.
+  "name": "fieldops-demo",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // bcrypt es un módulo nativo y aquí no carga. bcryptjs produce los mismos hashes.
+  "alias": { "bcrypt": "bcryptjs" },
+  "rules": [{ "type": "Text", "globs": ["**/*.graphql"], "fallthrough": true }],
+  "assets": {
+    "directory": "../dashboard/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/graphql", "/files/*", "/health"]
+  },
+  "durable_objects": { "bindings": [{ "name": "API", "class_name": "FieldOpsApi" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["FieldOpsApi"] }],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "fieldops-demo-photos" }],
+  // DEMO_MODE borra y vuelve a cargar TODA la base cada día. Quítalo si vas a guardar datos reales.
+  "vars": { "DEMO_MODE": "true" },
+  // 10:00 UTC, las 4 de la mañana en Ciudad de México.
+  "triggers": { "crons": ["0 10 * * *"] },
+  "observability": { "enabled": true }
+}

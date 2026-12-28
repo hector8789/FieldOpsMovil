@@ -6,6 +6,7 @@
     "dev:demo": "vite --mode demo",
     "demo:server": "tsx demo-server/index.ts",
     "build": "npm run typecheck && vite build",
+    "build:worker": "npm run typecheck && vite build --mode worker",
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "codegen": "graphql-codegen",

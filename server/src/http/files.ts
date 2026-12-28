@@ -1,11 +1,11 @@
 import express, { Router } from "express";
 import { matchesPhotoType } from "../domain/photoType.js";
 import { isUuid, PHOTO_MAX_BYTES, PHOTO_TYPES } from "../domain/validation.js";
-import type { LocalPhotoStorage } from "../infra/localPhotoStorage.js";
 import type { Db } from "../infra/prisma.js";
+import type { SignedPhotoStorage } from "../infra/signedPhotoStorage.js";
 
 /** Subida y lectura de fotos con URL firmada. La firma es el permiso: no se pide token. */
-export function filesRouter(db: Db, storage: LocalPhotoStorage): Router {
+export function filesRouter(db: Db, storage: SignedPhotoStorage): Router {
   const router = Router();
 
   router.use("/:uploadId", async (req, res, next) => {
@@ -35,10 +35,10 @@ export function filesRouter(db: Db, storage: LocalPhotoStorage): Router {
     express.raw({ type: [...PHOTO_TYPES], limit: PHOTO_MAX_BYTES }),
     async (req, res) => {
       const { upload } = res.locals;
-      const body: unknown = req.body;
+      const body: Buffer | null = Buffer.isBuffer(req.body) ? req.body : null;
       if (upload.consumedAt) {
         res.status(409).json({ error: "Esa foto ya se registró." });
-      } else if (!Buffer.isBuffer(body) || !req.is(upload.contentType) || !matchesPhotoType(body, upload.contentType)) {
+      } else if (!body || !req.is(upload.contentType) || !matchesPhotoType(body, upload.contentType)) {
         res.status(415).json({ error: `El archivo debe ser ${upload.contentType}.` });
       } else if (body.length !== upload.byteSize) {
         res.status(400).json({ error: `Se esperaban ${upload.byteSize} bytes y llegaron ${body.length}.` });
